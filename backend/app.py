@@ -19,6 +19,7 @@ from backend.api import assist_settings, assist_attachments, ladder, mcp_setting
 from backend.api import assist_training, assist_flow, project_intelligence, circuit_compare, edesign, virtual_electrical
 from backend.api import plc_pdf_comparison
 from backend.api import presentation_studio
+from backend.api import pdf_studio
 from backend.api import spreadsheet_analysis
 from backend.api import live_data, data_simulator, dashboard_layouts
 from backend.api import spinconnect_write
@@ -190,6 +191,7 @@ app.include_router(workhub_studio.router)
 app.include_router(nami_edit.router)
 app.include_router(document_comparison.router)
 app.include_router(presentation_studio.router)
+app.include_router(pdf_studio.router)
 app.include_router(workhub.router)
 app.include_router(workhub_intelligence.router)
 app.include_router(workhub_office.router)

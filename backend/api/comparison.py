@@ -2,8 +2,9 @@ from __future__ import annotations
 from contextvars import copy_context
 from backend.core.run_history import begin_run, record_run
 import re
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Body, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
+from pydantic import BaseModel
 from backend.core.runtime import (
     BASE,
     COMPARE_ENGINE,
@@ -376,6 +377,76 @@ def _export_comparison(sid:str,fmt:str,cover:dict|None=None,skip_layout_properti
         from backend.core.run_history import add_run_artifact
         add_run_artifact(result['historyId'],path)
     return FileResponse(path,filename=path.name,media_type=media)
+
+
+class CorrectionNoteRequest(BaseModel):
+    version: str = '001'
+    checklistNo: str = 'SOP_MEC_CL_015'
+    machineModel: str = ''
+    system: str = 'B&R'
+    baseVersion: str = ''
+    modifiedVersion: str = ''
+    defectNumber: str = '-'
+    correctionDescription: str = ''
+    developedBy: str = ''
+    developedDate: str = ''
+    background: str = ''
+    objective: str = ''
+    introduction: str = ''
+    skipLayoutProperties: bool = False
+    format: str = 'pdf'
+
+
+@router.post('/api/local/compare/correction-note/{sid}')
+def export_software_correction_note(sid: str, payload: CorrectionNoteRequest = Body(default_factory=CorrectionNoteRequest)):
+    from backend.core.correction_note_export import export_correction_note_docx, export_correction_note_pdf
+    from backend.core.identifiers import identify_result, filename_part
+    from backend.core.access import claim_resource
+    from backend.core.runtime import RESOURCE_ROOT
+    from backend.core.compare_screen_preview import preview_cache
+    from uuid import uuid4
+
+    fmt = 'docx' if str(payload.format).lower() == 'docx' else 'pdf'
+    result, work = _comparison_result_for_export(sid)
+    saved_result = result
+    result = dict(result)
+    identify_result(result, 'compare')
+    stem = f'{filename_part(result["testId"])}_Software_Correction_Note'
+    folder = COMPARE_EXPORT_DIR / uuid4().hex
+    folder.mkdir(parents=True, exist_ok=True)
+    claim_resource(folder)
+    export_path = folder / f'{stem}.{fmt}'
+
+    for entry in result['diffs']:
+        detail_id = entry.get('project_detail_id', '')
+        if re.fullmatch(r'[a-f0-9]{64}', detail_id):
+            detail_path = work / 'hmi_details' / f'{detail_id}.json'
+            if detail_path.is_file():
+                entry.update(json.loads(detail_path.read_text(encoding='utf-8')))
+        if str(entry.get('path', '')).casefold().endswith('.ld'):
+            entry['parsed_ladder'] = _ladder_detail(saved_result, work, entry['path'])
+    result = _hydrate_screen_details(result, work, include_same=True)
+    if payload.skipLayoutProperties:
+        from backend.core.hmi_difference_filter import filter_screen_properties
+        result = filter_screen_properties(result)
+    logo = RESOURCE_ROOT / 'src' / 'usopp_logo.png'
+    cache_token = preview_cache.set(work / 'hmi_preview_cache')
+    try:
+        if fmt == 'docx':
+            export_correction_note_docx(result, export_path, logo, meta=payload.model_dump())
+            media = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+        else:
+            export_correction_note_pdf(result, export_path, logo, meta=payload.model_dump())
+            media = 'application/pdf'
+    except Exception as error:
+        log.exception('CORRECTION_NOTE_EXPORT_ERROR session=%s format=%s', sid, fmt)
+        raise HTTPException(500, f'Software Correction Note export failed: {error}')
+    finally:
+        preview_cache.reset(cache_token)
+    if result.get('historyId'):
+        from backend.core.run_history import add_run_artifact
+        add_run_artifact(result['historyId'], export_path)
+    return FileResponse(export_path, filename=export_path.name, media_type=media)
 
 @router.post('/api/compare')
 async def compare_projects(

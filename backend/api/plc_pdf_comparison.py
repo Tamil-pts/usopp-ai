@@ -1,5 +1,5 @@
 """PLC MatchView entry point using the existing immutable, account-owned file store."""
-from fastapi import APIRouter, Depends, File, Request, Response, UploadFile
+from fastapi import APIRouter, Body, Depends, File, Request, Response, UploadFile
 from backend.api.document_comparison import private
 from backend.core import document_comparison as core, document_pdf_comparison as pdf, plc_pdf_comparison as plc
 
@@ -74,3 +74,21 @@ def highlighted(key:str,side:str,request:Request,status:str='differences'):
     require_current(request.state.user,key)
     return Response(pdf.annotated_pdf(request.state.user,key,side,status),media_type='application/pdf',
         headers={'Content-Disposition':f'attachment; filename="plc-{key[:8]}-{side}-highlighted.pdf"'})
+
+
+@router.post('/results/{key}/correction-note')
+def pdf_project_correction_note(key:str,request:Request,payload:dict=Body(default_factory=dict)):
+    from uuid import uuid4
+    from fastapi.responses import FileResponse
+    from backend.core.correction_note_export import export_pdf_project_correction_note
+    from backend.core.runtime import EXPORTS, RESOURCE_ROOT
+
+    require_current(request.state.user,key)
+    fmt='docx' if str(payload.get('format','pdf')).lower()=='docx' else 'pdf'
+    out_dir=EXPORTS/'correction_notes'/uuid4().hex
+    out_dir.mkdir(parents=True,exist_ok=True)
+    out_path=out_dir/f'PLC_PDF_{key[:8]}_Software_Correction_Note.{fmt}'
+    logo=RESOURCE_ROOT/'src'/'usopp_logo.png'
+    export_pdf_project_correction_note(request.state.user,key,fmt,payload,out_path,logo)
+    media='application/vnd.openxmlformats-officedocument.wordprocessingml.document' if fmt=='docx' else 'application/pdf'
+    return FileResponse(out_path,filename=out_path.name,media_type=media)

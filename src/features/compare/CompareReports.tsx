@@ -1,7 +1,8 @@
 import {ComparisonCoverFields,ComparisonExportDialog,ComparisonExportStatuses,type ExportStatus} from './ComparisonExportDialog';
+import {CorrectionNoteDialog} from './CorrectionNoteDialog';
 import {userStorage} from '../../shared/userStorage';
 import {useEffect,useRef,useState} from 'react';
-import {Download,FileText,X} from 'lucide-react';
+import {Download,FileCheck2,FileText,X} from 'lucide-react';
 import {useAccount} from '../account/AuthProvider';
 import type {ReportCover} from '../../shared/ReportExport';
 import '../../shared/report-export.css';
@@ -28,7 +29,7 @@ export function CompareReports({sessionId,projectName,baseName='',developedName=
   const [selectedFormats,setSelectedFormats]=useState<Format[]>(['html','pdf']);
   const [selection,setSelection]=useState<Selection>(defaultSelection),[draftSelection,setDraftSelection]=useState<Selection>(defaultSelection);
   const [draft,setDraft]=useState(cover),[draftFormats,setDraftFormats]=useState(selectedFormats);
-  const [detailsOpen,setDetailsOpen]=useState(false),[reportsOpen,setReportsOpen]=useState(false),[error,setError]=useState(''),[starting,setStarting]=useState(false);
+  const [detailsOpen,setDetailsOpen]=useState(false),[reportsOpen,setReportsOpen]=useState(false),[correctionOpen,setCorrectionOpen]=useState(false),[error,setError]=useState(''),[starting,setStarting]=useState(false);
   const [jobs,setJobs]=useState<Job[]>([]),[selectedJob,setSelectedJob]=useState('');
   const detailsDialog=useRef<HTMLDialogElement>(null),reportsDialog=useRef<HTMLDialogElement>(null);
   const autoKey=useRef(''),notified=useRef(new Set<string>()),mounted=useRef(true),runSnapshot=useRef<{cover:ReportCover;formats:Format[];selection:Selection}|null>(null);
@@ -81,7 +82,9 @@ export function CompareReports({sessionId,projectName,baseName='',developedName=
   return <>
     <button className="compareDarkBtn" onClick={edit}><FileText size={14}/> Project details</button>
     {sessionId&&<button className="compareDarkBtn" onClick={edit} disabled={starting}>{starting?'Starting reports…':current&&pending(current)?`Preparing reports · ${Math.floor(current.elapsedSeconds)}s`:'Reports / download'}</button>}
+    {sessionId&&<button className="compareDarkBtn" onClick={()=>setCorrectionOpen(true)} disabled={busy}><FileCheck2 size={14}/> Prepare Correction Note</button>}
     {error&&<span className="compareReportError" role="alert">{error}</span>}
+    {correctionOpen&&sessionId&&<CorrectionNoteDialog sessionId={sessionId} projectName={projectName} baseName={baseName} developedName={developedName} username={user.username} skipLayout={skipLayout} onClose={()=>setCorrectionOpen(false)}/>}
     {detailsOpen&&<ComparisonExportDialog title={sessionId?'Export project comparison':'Project report details'} subtitle="Choose the project content and cover details. Reports prepare in the background." onClose={()=>setDetailsOpen(false)} onSubmit={save} busy={starting} error={error} disabled={!draftFormats.length||!draft.projectName.trim()||!draftSelection.statuses.length||draftSelection.categories.includes('screen')&&!draftSelection.screenLayerViews.length||(!draftSelection.categories.length&&!draftSelection.includeKnowledge)} submitLabel={sessionId&&!busy?'Prepare selected reports':'Save details'} hint="PDF, Word and HTML retain the Before/After comparison and correction notes. Only selected sections and statuses are exported; package descriptors remain excluded." options={<>
         <fieldset className="compareReportFormats"><legend>Prepare report formats</legend>{formats.map(format=><label key={format}><input type="checkbox" checked={draftFormats.includes(format)} onChange={event=>choose(format,event.target.checked)}/>{label(format)}</label>)}</fieldset>
         <fieldset className="compareReportFormats"><legend>Report sections</legend><label><input type="checkbox" checked={draftSelection.categories.length===Object.keys(categoryLabels).length&&draftSelection.includeKnowledge} onChange={event=>setDraftSelection(previous=>({...previous,categories:event.target.checked?Object.keys(categoryLabels):[],includeKnowledge:event.target.checked}))}/>All sections</label>{Object.entries(categoryLabels).map(([value,text])=><label key={value}><input type="checkbox" checked={draftSelection.categories.includes(value)} onChange={event=>chooseCategory(value,event.target.checked)}/>{text}</label>)}<label><input type="checkbox" checked={draftSelection.includeKnowledge} onChange={event=>setDraftSelection(previous=>({...previous,includeKnowledge:event.target.checked}))}/>Project knowledge base</label></fieldset>

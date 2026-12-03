@@ -1,0 +1,323 @@
+.pdfStudioRoot {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.pdfStudioBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--panel, #ffffff);
+  border: 1px solid var(--line, #cbd5e1);
+}
+
+.pdfStudioStatus {
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #f0fdfa;
+  border: 1px solid #99f6e4;
+  color: #0f766e;
+  font-size: 0.85rem;
+}
+
+.pdfStudioError {
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #b91c1c;
+  font-size: 0.85rem;
+}
+
+.pdfStudioWorkspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(300px, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.pdfViewerPanel {
+  background: var(--panel, #ffffff);
+  border: 1px solid var(--line, #cbd5e1);
+  border-radius: 12px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pdfViewerNav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line, #e2e8f0);
+}
+
+.pdfCanvasScroll {
+  overflow: auto;
+  max-height: 74vh;
+  background: #e2e8f0;
+  border-radius: 8px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+
+.pdfScrollPageWrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+}
+
+.pdfScrollPageLabel {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #334155;
+  background: rgba(255, 255, 255, 0.85);
+  padding: 2px 10px;
+  border-radius: 999px;
+}
+
+.pdfDraggableBox {
+  position: absolute;
+  border: 2px dashed #0d9488;
+  background: rgba(13, 148, 136, 0.12);
+  cursor: move;
+  user-select: none;
+  touch-action: none;
+  z-index: 8;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+  box-sizing: border-box;
+}
+
+.pdfDraggableBox img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.pdfDraggableText {
+  padding: 2px 6px;
+  background: rgba(255, 255, 255, 0.85);
+  border-radius: 4px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.pdfCommentPin {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  margin-left: -11px;
+  margin-top: -11px;
+  border-radius: 50%;
+  background: #f59e0b;
+  color: #ffffff;
+  border: 2px solid #ffffff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  z-index: 7;
+}
+
+.pdfPageStage {
+  position: relative;
+  display: inline-block;
+  box-shadow: 0 8px 28px rgba(15, 23, 42, 0.22);
+  background: #ffffff;
+  cursor: crosshair;
+}
+
+.pdfPageStage img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  user-select: none;
+}
+
+.pdfLinkHotspot {
+  position: absolute;
+  border: 1px dashed rgba(14, 165, 233, 0.7);
+  background: rgba(14, 165, 233, 0.08);
+  cursor: pointer;
+}
+
+.pdfLinkHotspot:hover {
+  background: rgba(14, 165, 233, 0.22);
+}
+
+@keyframes pdfTerminalBlink {
+  0%, 100% {
+    box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.95), 0 0 18px rgba(239, 68, 68, 0.9);
+    background: rgba(250, 204, 21, 0.55);
+    transform: scale(1.06);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(234, 179, 8, 0.35), 0 0 6px rgba(239, 68, 68, 0.35);
+    background: rgba(239, 68, 68, 0.22);
+    transform: scale(1);
+  }
+}
+
+.pdfBlinkHighlight {
+  position: absolute;
+  border: 2.5px solid #dc2626;
+  border-radius: 4px;
+  pointer-events: none;
+  animation: pdfTerminalBlink 0.65s ease-in-out infinite;
+  z-index: 5;
+}
+
+.pdfPlacementPin {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  margin-left: -6px;
+  margin-top: -6px;
+  border-radius: 50%;
+  background: #0d9488;
+  border: 2px solid #ffffff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+  z-index: 6;
+}
+
+.pdfToolsPanel {
+  background: var(--panel, #ffffff);
+  border: 1px solid var(--line, #cbd5e1);
+  border-radius: 12px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.pdfToolTabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  border-bottom: 1px solid var(--line, #e2e8f0);
+  padding-bottom: 8px;
+}
+
+.pdfToolTab {
+  border: 1px solid var(--line, #cbd5e1);
+  background: transparent;
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.pdfToolTab.active {
+  background: #073B4C;
+  color: #ffffff;
+  border-color: #073B4C;
+}
+
+.pdfToolSection {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pdfToolSection label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.pdfToolSection input,
+.pdfToolSection textarea,
+.pdfToolSection select {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 7px 9px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font: inherit;
+  font-weight: 400;
+}
+
+.pdfListScroll {
+  max-height: 270px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pdfJumpItem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  cursor: pointer;
+  text-align: left;
+  font-size: 0.82rem;
+}
+
+.pdfJumpItem:hover {
+  border-color: #0d9488;
+  background: #f0fdfa;
+}
+
+.pdfSigCanvas {
+  border: 1px dashed #94a3b8;
+  border-radius: 8px;
+  background: #ffffff;
+  cursor: crosshair;
+  touch-action: none;
+  width: 100%;
+  height: 110px;
+}
+
+.pdfAuditList {
+  max-height: 200px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.78rem;
+}
+
+.pdfAuditRow {
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: #f8fafc;
+  border-left: 3px solid #0d9488;
+}
+
+@media (max-width: 980px) {
+  .pdfStudioWorkspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
