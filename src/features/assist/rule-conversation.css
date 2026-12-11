@@ -37,6 +37,11 @@
 .ruleConversationWorkspace .draftRuleSummaryEditable dd input,.ruleConversationWorkspace .draftRuleSummaryEditable dd select {width:100%;box-sizing:border-box;font-size:14px;padding:5px 6px;border:1px solid var(--line2);border-radius:5px;background:var(--surface,var(--panel));color:var(--text)}
 .ruleConversationWorkspace .draftRuleSummaryEditable dd small {display:block;color:var(--muted);margin-top:3px}
 .ruleConversationWorkspace .draftRuleSummaryEditable dd input:disabled,.ruleConversationWorkspace .draftRuleSummaryEditable dd select:disabled {opacity:.7}
+.ruleConversationWorkspace .draftRuleCardHead {display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.ruleConversationWorkspace .draftRuleCardActions {display:flex;gap:8px;flex-shrink:0}
+.ruleConversationWorkspace .draftRuleCardActions .btn {min-height:36px;padding:6px 12px;font-size:14px}
+.ruleConversationWorkspace .draftRuleCollapsedSummary {color:var(--muted);font-size:14px;margin:6px 0 0}
+.ruleConversationWorkspace article.draftRuleCard {border:1px solid var(--line);background:var(--panel)}
 .ruleConversationWorkspace .btn:focus-visible,.ruleConversationWorkspace .chip:focus-visible,.logicExtensionChoice:focus-visible {outline:3px solid var(--accent);outline-offset:3px}
 @media(max-width:900px){.ruleConversationWorkspace .categoryChoices{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.ruleConversationWorkspace .categoryChoices,.ruleConversationWorkspace .logicExtensionChoices{grid-template-columns:1fr}.ruleConversationWorkspace .chopperBubble,.ruleConversationWorkspace .engineerBubble{max-width:100%}.ruleConversationWorkspace .chopperComposer{grid-template-columns:1fr}.ruleConversationWorkspace .ruleDraftPicker label{flex-direction:column;align-items:stretch}.ruleConversationWorkspace .conversationReview,.ruleConversationWorkspace .conversationReview article{padding:14px}}
