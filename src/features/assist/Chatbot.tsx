@@ -110,7 +110,7 @@ export function Chatbot({projectPath,projectName,onOpenFeature}:{comparisonResul
    {!messages.length&&<div className="chopperPanelWelcome"><Bot size={30}/><h3>How can I help?</h3><p>Ask a question, attach a document, or upload a project folder for context.</p></div>}
    {messages.map((message,index)=><article key={index} className={'chopperPanelMessage '+message.role}>
     <small>{message.role==='assistant'?'Chopper':'You'}</small>
-    {message.actionCard?<ChopperActionCard card={message.actionCard} onAnswer={ans=>void ask(ans)} onOpenFeature={onOpenFeature} onUploadFile={()=>picker.current?.click()} onUploadFolder={()=>projectPicker.current?.click()} disabled={busy}/>:<ChopperReply text={message.text}/>}
+    {message.actionCard?<ChopperActionCard card={message.actionCard} onAnswer={ans=>void ask(ans)} onOpenFeature={onOpenFeature} onUploadFile={()=>picker.current?.click()} onUploadFolder={()=>projectPicker.current?.click()} disabled={busy} attachedProjects={attachments.filter(a=>a.kind==='project'&&a.projectPath).map(a=>({name:a.projectName||a.name,projectPath:a.projectPath as string}))}/>:<ChopperReply text={message.text}/>}
     {message.role==='assistant'&&<ContextUsage usage={message.contextUsage} retrieval={message.retrieval}/>}
     {!!message.evidence?.length&&<details><summary>Evidence ({message.evidence.length})</summary>{message.evidence.map((item,i)=><div key={i}><b>{item.sourceId?`[${item.sourceId}] `:''}{item.file}{item.line?`:${item.line}`:''}</b><pre>{item.excerpt}</pre></div>)}</details>}
     {!!message.choices?.length&&<div className="chopperPanelChoices">{message.choices.map(choice=><button type="button" className="btn" key={choice.action} disabled={busy} onClick={()=>choose(choice.action)}>{choice.label}</button>)}</div>}

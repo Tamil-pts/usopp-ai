@@ -84,6 +84,12 @@
   margin: 10px 0 14px 0;
 }
 
+.actionAttachedRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .actionUploadDirectBtn {
   display: inline-flex;
   align-items: center;

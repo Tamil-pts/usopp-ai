@@ -52,9 +52,10 @@ export interface ChopperActionCardProps {
   onUploadFolder?: () => void;
   onUploadFile?: () => void;
   disabled?: boolean;
+  attachedProjects?: Array<{name: string; projectPath: string}>;
 }
 
-export function ChopperActionCard({card, onAnswer, onOpenFeature, onUploadFolder, onUploadFile, disabled}: ChopperActionCardProps) {
+export function ChopperActionCard({card, onAnswer, onOpenFeature, onUploadFolder, onUploadFile, disabled, attachedProjects}: ChopperActionCardProps) {
   if (card.type === 'action-question') {
     const isProjectSlot = card.slotKind === 'project';
     const isMetadataSlot = card.slotKind === 'metadata';
@@ -67,6 +68,28 @@ export function ChopperActionCard({card, onAnswer, onOpenFeature, onUploadFolder
         </div>
         <p className="actionPrompt">{card.question}</p>
         {card.notice && <div className="actionNotice warning"><AlertTriangle size={14}/><span>{card.notice}</span></div>}
+
+        {/* Projects already attached in this chat answer a project-folder
+            question directly — attaching one AFTER the question appeared
+            does not retroactively fill it, so offer them here explicitly
+            instead of letting a later free-text message (e.g. re-clicking a
+            suggestion chip) get misread as a literal path. */}
+        {isProjectSlot && !!attachedProjects?.length && (
+          <div className="actionUploadRow actionAttachedRow">
+            {attachedProjects.map((project, i) => (
+              <button
+                key={i}
+                type="button"
+                className="actionChoiceBtn"
+                disabled={disabled}
+                onClick={() => onAnswer(project.projectPath)}
+                title={project.projectPath}
+              >
+                <FolderUp size={13}/> Use {project.name}
+              </button>
+            ))}
+          </div>
+        )}
 
         {/* Direct upload buttons for file/folder slots */}
         {isProjectSlot && onUploadFolder && (
