@@ -114,6 +114,57 @@ class SourceParsingTests(unittest.TestCase):
         self.assertEqual("UINT", struct_type.fields["CURRENT_SHIFT_NUMBER"].name)
         self.assertEqual("BOOL", struct_type.fields["INITIALIZE"].name)
 
+    def test_array_of_a_named_scalar_alias_resolves_to_its_base_type(self):
+        # Automation Studio auto-generates a named TYPE (for example
+        # ArrayCopyOfReal) when a variable declaration gets copied; it is
+        # still a plain alias for REAL, not a distinct datatype.
+        types = ENGINE.parse_typedefs("""
+            TYPE
+                ArrayCopyOfReal : REAL;
+            END_TYPE
+        """)
+        self.assertIn("ArrayCopyOfReal", types)
+        ENGINE.dereference_type_name.cache_clear()
+        with patch.object(ENGINE, "TYPES", types):
+            array_type = ENGINE.parse_type_expr("ARRAY[0..9] OF ArrayCopyOfReal")
+            self.assertEqual("ARRAY[0..9] OF REAL", ENGINE.format_type_info(array_type))
+            resolved = ENGINE.dereference_type_name("ArrayCopyOfReal")
+            self.assertEqual("REAL", resolved.name)
+        ENGINE.dereference_type_name.cache_clear()
+
+    def test_trailing_sign_off_is_stripped_from_the_metadata_comment(self):
+        # Real PLC comment: memcpy(...);(*Traveller_Run_In DOFF BASED Speed
+        # Up / Down7 % BY 05011402 *). The trailing "BY <employee code>"
+        # sign-off is not part of the engineering parameter name.
+        line = "memcpy(ADR(nw_snd_buffer[nw_i]),ADR(Traveller_Run_IN_Doff7_SPEED),4);(*Traveller_Run_In DOFF BASED Speed Up / Down7 % BY 05011402 *)"
+        self.assertEqual("Traveller_Run_In DOFF BASED Speed Up / Down7 %", ENGINE.extract_comment(line))
+
+    def test_strip_revision_note_guards_against_false_positives(self):
+        cases = [
+            ("Traveller_Run_In DOFF BASED Speed Up / Down7 % BY 05011402", "Traveller_Run_In DOFF BASED Speed Up / Down7 %"),
+            ("MODIFIED BY 05011402 ON 27/07/2021 MULTIPLY FACTOR FOR Cu.ft", ""),
+            ("Loading Side 109.14 Digital Input by 8527", "Loading Side 109.14 Digital Input"),
+            ("Divide by 2", "Divide by 2"),
+            ("FOR PAR_INDEX_LENZE:=1 TO 36 BY 1", "FOR PAR_INDEX_LENZE:=1 TO 36 BY 1"),
+            ("Additional Pegtray sensor by 8527 Ref :I/o Module Option", "Additional Pegtray sensor by 8527 Ref :I/o Module Option"),
+        ]
+        for raw, expected in cases:
+            with self.subTest(raw=raw):
+                self.assertEqual(expected, ENGINE.strip_revision_note(raw))
+
+    def test_array_bound_as_named_constant_resolves_element_type(self):
+        # A real B&R project declared VAR Comp : ARRAY[0..gArrayCopy] OF REAL;
+        # after swapping a literal size for a named constant (gArrayCopy).
+        # The engine doesn't evaluate VAR_CONSTANT values, so the exact
+        # element count is unknown, but the element type must still resolve
+        # to REAL rather than leaking the unresolved bound into one run-on
+        # token (the historical ARRAY0GARRAYCOPYOFREAL bug).
+        array_type = ENGINE.parse_type_expr("ARRAY[0..gArrayCopy] OF REAL")
+        self.assertEqual("array", array_type.kind)
+        self.assertEqual("REAL", array_type.base)
+        self.assertIsNone(array_type.array_range)
+        self.assertEqual("ARRAY OF REAL", ENGINE.format_type_info(array_type))
+
     def test_later_groups_survive_extra_comment_opener_and_are_reported(self):
         source = """CASE nw_group_code OF
 20:(*First*)

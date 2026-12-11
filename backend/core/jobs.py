@@ -5,7 +5,7 @@ from contextlib import contextmanager, ExitStack
 from pathlib import Path
 from fastapi import HTTPException
 
-MAX_PARALLEL_TESTS = max(1, int(os.getenv('USOPP_MAX_PARALLEL_TESTS', '5')))
+MAX_PARALLEL_TESTS = max(1, int(os.getenv('USOPP_MAX_PARALLEL_TESTS', '3')))
 SLOTS = threading.BoundedSemaphore(MAX_PARALLEL_TESTS)
 GUARD = threading.RLock()
 PROJECTS = {}

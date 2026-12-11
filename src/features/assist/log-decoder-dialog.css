@@ -1,0 +1,13 @@
+.logDecoderPage{max-width:960px;color:var(--text)}
+.logDecoderPage header{display:flex;align-items:flex-start;gap:14px;padding-bottom:16px;margin-bottom:16px;border-bottom:1px solid var(--line)}
+.logDecoderPage header .btn{flex-shrink:0}
+.logDecoderPage h2{font-size:20px;margin:0}
+.logDecoderPage header p{margin:5px 0 0;color:var(--muted)}
+.logDecoderBody{display:grid;gap:14px}
+.logDecoderBody label{display:grid;gap:7px}
+.logDecoderBody textarea{width:100%;box-sizing:border-box;font-family:Consolas,monospace}
+.logDecoderActions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.logDecoderAttachment{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:13px}
+.logDecoderAttachment button{display:inline-flex;border:0;background:none;cursor:pointer;color:var(--muted)}
+.logDecoderBody [role=alert]{color:var(--fail,#b42318)}
+@media(max-width:600px){.logDecoderPage h2{font-size:17px}.logDecoderPage header{flex-wrap:wrap}}

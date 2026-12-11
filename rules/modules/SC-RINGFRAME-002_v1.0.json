@@ -1,0 +1,33 @@
+{
+  "id": "SC-RINGFRAME-002",
+  "name": "Spin Connect CMS/PMS/QMS service programs present",
+  "description": "The Ring frame Spin Connect package shall include the mms_cms, mms_pms and mms_qms service programs alongside the existing mms_nw_r/mms_nw_w network read/write programs.",
+  "version": "1.0",
+  "enabled": false,
+  "reviewStatus": "Needs engineer review",
+  "machineDepartment": "Ringframe",
+  "machineModels": [
+    "All"
+  ],
+  "machineScope": [
+    "Ringframe"
+  ],
+  "category": "Structure and configuration",
+  "featureName": "Spin Connect",
+  "featureId": "spin_connect",
+  "ruleScope": "Spin Connect",
+  "kind": "file_presence",
+  "names": [
+    "mms_cms.var",
+    "mms_pms.var",
+    "mms_qms.var"
+  ],
+  "expected": "mms_cms.var, mms_pms.var and mms_qms.var exist under Logical/SpinConnect.",
+  "recommendation": "Add the mms_cms, mms_pms and mms_qms Spin Connect programs to this project (see the developed reference project LRJ9SX_PV19039, Logical/SpinConnect).",
+  "sourceFiles": [
+    "mms_cms.var",
+    "mms_pms.var",
+    "mms_qms.var"
+  ],
+  "notes": "These three programs do not exist in the Ring frame base project LRJ9SX_PV19039_base; they were added in the developed project under Logical/SpinConnect/mms_cms, mms_pms, mms_qms (each with a Main.st and a .var)."
+}

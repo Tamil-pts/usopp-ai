@@ -111,10 +111,16 @@
 .metadataDepartmentDialog p{color:var(--muted);line-height:1.6}
 .metadataDepartmentDialog label{display:grid;gap:8px;margin:20px 0}
 .metadataDepartmentDialog .actions{justify-content:flex-end;flex-wrap:wrap}
-.metadataCoverageToggle{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:12px 0;padding:12px 14px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);color:var(--muted);font-size:13px}
-.metadataCoverageToggle label{display:flex;align-items:center;gap:9px;color:var(--text);font-weight:650;cursor:pointer}
-.metadataCoverageToggle input{accent-color:var(--accent,#15966f);width:16px;height:16px;box-sizing:border-box}
-.metadataCoverage{position:relative;display:flex;flex-direction:column;box-sizing:border-box;max-width:100%;min-height:380px;overflow:auto;margin:12px 0 18px;padding:16px 16px 22px;border:1px solid var(--line);border-radius:10px;background:var(--panel);min-width:0}
+.metadataSplitRow{display:flex;align-items:flex-start;gap:16px}
+.metadataSplitRow>.metadataSplitCol{flex:1 1 0;min-width:0}
+.metadataSplitRow>.metadataSplitCol:first-child{padding-right:16px;border-right:1px solid var(--line)}
+.metadataSplitRow .metadataCoverage{margin:12px 0 0}
+@media(max-width:860px){.metadataSplitRow{flex-direction:column}.metadataSplitRow>.metadataSplitCol:first-child{padding-right:0;border-right:none;border-bottom:1px solid var(--line);padding-bottom:16px}}
+.metadataCoverage{position:relative;display:flex;flex-direction:column;box-sizing:border-box;max-width:100%;overflow:auto;margin:12px 0 18px;padding:14px 16px;border:1px solid var(--line);border-radius:10px;background:var(--panel);min-width:0}
+.metadataCoverage[open]{min-height:380px;padding-bottom:22px}
+.metadataCoverage>summary{font-weight:650;font-size:14px;list-style:revert}
+.metadataCoverage>summary::marker{color:var(--muted)}
+.metadataCoverage[open]>summary{margin-bottom:10px}
 .metadataCoverageActions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .metadataCoverageActions>span{margin-left:6px}
 .metadataCoverage .workbookScroll{flex:1 1 auto;min-height:110px;max-height:none;overflow:auto}
@@ -132,14 +138,18 @@
 .metadataCoverageStats b{font-size:20px;color:var(--text)}
 .metadataCoverageStats span{font-size:11px;color:var(--muted)}
 .metadataCoverageFilters,.metadataWorkbookFilters{display:flex;align-items:end;gap:10px;flex-wrap:wrap;margin:12px 0}
+.metadataWorkbookFilters{margin-top:6px}
 .metadataCoverageFilters label,.metadataWorkbookFilters label{min-width:145px}
 .metadataCoverageFilters label:last-child{flex:1;min-width:200px}
 .metadataCoverageFilters .textInput,.metadataWorkbookFilters .textInput{min-width:0;width:100%;box-sizing:border-box}
 .metadataCoverageStatus{display:inline-flex;padding:3px 8px;border-radius:999px;font-size:11px;font-weight:650;white-space:nowrap}
 .metadataCoverageStatus.available{background:#e6f6ef;color:#08784e}
-.metadataCoverageStatus.missing{background:#fff0e8;color:#b33c18}
+.metadataCoverageStatus.missing{background:#d2eef8;color:#0b5a78}
 .metadataCoverageNote{margin-top:8px;padding-right:20px}
-.metadataWorkbookFilters{padding:10px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.metadataWorkbookFilterStatus{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--line);font-size:12px;color:var(--muted)}
+.workbookPanelHead{flex-wrap:wrap}
+.workbookPanelHead .metadataWorkbookFilters{margin:0;flex:1 1 320px}
+.workbookPanelHead .metadataWorkbookFilters label{min-width:120px;flex:1 1 120px}
 .metadataWorkbookFilters>span{padding:8px 0;color:var(--muted);font-size:12px}
 @media(max-width:700px){.metadataCoverageStats{grid-template-columns:1fr}.metadataCoverageHead select{min-width:0;width:100%}.metadataCoverageFilters label,.metadataWorkbookFilters label{flex:1 1 140px}.metadataCoverage{padding:12px}}
 @media(max-width:900px){.validationInputControls{grid-template-columns:1fr}.validationSelection .projectFacts{grid-template-columns:1fr 1fr}.workspaceApp .validationTopBar .projectActions{min-width:0}.sourceEditorCode{margin:8px}}
@@ -182,3 +192,18 @@
 .metadataRenameDialog .actions .btn{white-space:normal}
 
 .metadataReferenceError{width:min(680px,calc(100vw - 32px));max-height:85vh;overflow:auto;padding:24px;border:1px solid var(--fail);border-radius:12px;background:var(--panel);color:var(--text);box-shadow:0 16px 60px #0004}.metadataReferenceError h2{margin:0 0 12px}.metadataReferenceError p{line-height:1.5;font-size:13px}.metadataReferenceError .actions{justify-content:flex-end;margin-top:18px}
+
+
+.workbookResizableTable th{position:relative;padding-right:18px}
+.columnResizeHandle{position:absolute;top:0;right:0;width:10px;height:100%;padding:0;margin:0;border:0;background:transparent;cursor:col-resize;touch-action:none}
+.columnResizeHandle::after{content:'';position:absolute;top:0;bottom:0;right:3px;width:2px;background:var(--line)}
+.columnResizeHandle:hover::after,.columnResizeHandle:focus-visible::after{background:var(--accent)}
+
+.metadataStatusLegend{display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap;font-size:11px;color:var(--muted)}
+.metadataStatusDot{display:inline-block;width:9px;height:9px;border-radius:50%;margin:0 2px 0 8px}
+.metadataStatusDot:first-child{margin-left:0}
+.metadataStatusDot.fail{background:#ef8888}
+.metadataStatusDot.review{background:#e6ba4c}
+.metadataStatusDot.duplicate{background:#8b5cf6}
+
+.metadataOffsetFindingNotice{margin:10px 0;padding:9px 12px;border:1px solid #e6a13c;border-radius:7px;background:#fff4e0;color:#8a5a0f;font-weight:600}

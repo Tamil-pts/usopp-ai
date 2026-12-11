@@ -1,0 +1,6 @@
+.engineeringToolsGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;max-width:900px}
+.engineeringToolCard{display:grid;justify-items:start;gap:8px;text-align:left;padding:20px;border:1px solid var(--line);border-radius:14px;background:var(--panel);color:inherit;cursor:pointer}
+.engineeringToolCard:hover{border-color:var(--accent)}
+.engineeringToolCard h3{margin:0}
+.engineeringToolCard p{margin:0;color:var(--muted);font-size:13px;line-height:1.5}
+.engineeringToolCard svg{color:var(--accent)}

@@ -402,7 +402,6 @@ def export_software_correction_note(sid: str, payload: CorrectionNoteRequest = B
     from backend.core.correction_note_export import export_correction_note_docx, export_correction_note_pdf
     from backend.core.identifiers import identify_result, filename_part
     from backend.core.access import claim_resource
-    from backend.core.runtime import RESOURCE_ROOT
     from backend.core.compare_screen_preview import preview_cache
     from uuid import uuid4
 
@@ -429,14 +428,13 @@ def export_software_correction_note(sid: str, payload: CorrectionNoteRequest = B
     if payload.skipLayoutProperties:
         from backend.core.hmi_difference_filter import filter_screen_properties
         result = filter_screen_properties(result)
-    logo = RESOURCE_ROOT / 'src' / 'usopp_logo.png'
     cache_token = preview_cache.set(work / 'hmi_preview_cache')
     try:
         if fmt == 'docx':
-            export_correction_note_docx(result, export_path, logo, meta=payload.model_dump())
+            export_correction_note_docx(result, export_path, None, meta=payload.model_dump())
             media = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
         else:
-            export_correction_note_pdf(result, export_path, logo, meta=payload.model_dump())
+            export_correction_note_pdf(result, export_path, None, meta=payload.model_dump())
             media = 'application/pdf'
     except Exception as error:
         log.exception('CORRECTION_NOTE_EXPORT_ERROR session=%s format=%s', sid, fmt)

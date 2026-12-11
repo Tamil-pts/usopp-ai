@@ -38,7 +38,7 @@ export async function readChatAttachment(file:File):Promise<ChatAttachment> {
  const data=await response.json().catch(()=>({}));
  if(!response.ok)throw new Error(data.detail||`Cannot read ${file.name}. Restart uSOPp after updating it.`);
  if(data.report?.id)return {...item,kind:'report',text:String(data.text||''),notice:data.notice,reportId:data.report.id,report:data.report,dataset:data.dataset};
- if(data.dataset)return {...item,kind:'dataset',text:String(data.text||''),notice:data.notice,dataset:data.dataset};
+ if(data.dataset)return {...item,kind:'dataset',text:String(data.text||''),notice:[mappingNotice,data.notice].filter(Boolean).join(' '),dataset:data.dataset};
  const text=String(data.text||'');
  return {...item,text,kind:looksLikeLog(text)?'log':data.readable?'document':'unsupported',notice:[mappingNotice,data.notice].filter(Boolean).join(' ')};
 }

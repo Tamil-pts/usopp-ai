@@ -81,14 +81,13 @@ def pdf_project_correction_note(key:str,request:Request,payload:dict=Body(defaul
     from uuid import uuid4
     from fastapi.responses import FileResponse
     from backend.core.correction_note_export import export_pdf_project_correction_note
-    from backend.core.runtime import EXPORTS, RESOURCE_ROOT
+    from backend.core.runtime import EXPORTS
 
     require_current(request.state.user,key)
     fmt='docx' if str(payload.get('format','pdf')).lower()=='docx' else 'pdf'
     out_dir=EXPORTS/'correction_notes'/uuid4().hex
     out_dir.mkdir(parents=True,exist_ok=True)
     out_path=out_dir/f'PLC_PDF_{key[:8]}_Software_Correction_Note.{fmt}'
-    logo=RESOURCE_ROOT/'src'/'usopp_logo.png'
-    export_pdf_project_correction_note(request.state.user,key,fmt,payload,out_path,logo)
+    export_pdf_project_correction_note(request.state.user,key,fmt,payload,out_path,None)
     media='application/vnd.openxmlformats-officedocument.wordprocessingml.document' if fmt=='docx' else 'application/pdf'
     return FileResponse(out_path,filename=out_path.name,media_type=media)

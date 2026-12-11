@@ -22,7 +22,14 @@ MODEL={
  'sha256':'724fb256bec1ff062b2f65e4569e871ad2e95ab2a3989723d1769c54294730b7',
  'license':'Qwen Research License','source':'https://huggingface.co/Qwen/Qwen2.5-Coder-3B-Instruct-GGUF',
 }
-MODELS={'primary':MODEL,'fallback':FALLBACK_MODEL}
+ADVANCED_MODEL={
+ 'id':'qwen2.5-coder-7b-instruct-q4_k_m','name':'Qwen2.5-Coder 7B Instruct · CPU advanced',
+ 'repository':'Qwen/Qwen2.5-Coder-7B-Instruct-GGUF','revision':'13fb94bfda8c8cf22497dc57b78f391a9acb426a',
+ 'filename':'qwen2.5-coder-7b-instruct-q4_k_m.gguf','size':4683073536,
+ 'sha256':'509287f78cb4d4cf6b3843734733b914b2c158e43e22a7f4bf5e963800894d3c',
+ 'license':'Qwen Research License','source':'https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct-GGUF',
+}
+MODELS={'primary':MODEL,'fallback':FALLBACK_MODEL,'advanced':ADVANCED_MODEL}
 DIRECTORY=BASE/'local_ai/models';TARGET=DIRECTORY/MODEL['filename'];MANIFEST=DIRECTORY/'installed-model.json'
 LOCK=threading.Lock();STATE={'phase':'idle','downloaded':0,'error':'','choice':'primary'};THREAD=None
 

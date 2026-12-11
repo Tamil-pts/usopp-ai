@@ -15820,6 +15820,671 @@
       "metadata_parameter": "Cumulative Air Consumption",
       "machine_department": "All",
       "status": "configured"
+    },
+    {
+      "plc_parameter": "Average Delivery",
+      "plc_tag": "MC_SHIFT_REPORT.CURRENT_SHIFT_PARAMETER[91]",
+      "machine_department": "Finisher",
+      "metadata_parameter": "Delivery",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "PMS_TOTAL_BREAKS",
+      "plc_tag": "MC_SHIFT_REPORT.CURRENT_SHIFT_PARAMETER[105]",
+      "machine_department": "Finisher",
+      "metadata_parameter": "Total Breaks",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "PMS_TOTAL_BREAKS_IN_MINS",
+      "plc_tag": "MC_SHIFT_REPORT.CURRENT_SHIFT_PARAMETER[106]",
+      "machine_department": "Finisher",
+      "metadata_parameter": "Total Breaks in Min",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "PMS_TOTAL_FEED_BREAKS",
+      "plc_tag": "MC_SHIFT_REPORT.CURRENT_SHIFT_PARAMETER[107]",
+      "machine_department": "Finisher",
+      "metadata_parameter": "Total Feed Breaks",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "PMS_TOTAL_DEL_BREAKS",
+      "plc_tag": "MC_SHIFT_REPORT.CURRENT_SHIFT_PARAMETER[108]",
+      "machine_department": "Finisher",
+      "metadata_parameter": "Total Delivery Breaks",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "PMS_TOTAL_QUALITY_BREAKS",
+      "plc_tag": "MC_SHIFT_REPORT.CURRENT_SHIFT_PARAMETER[109]",
+      "machine_department": "Finisher",
+      "metadata_parameter": "Total Quality Breaks",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "PMS_CAN_FILLING_TIME",
+      "plc_tag": "MC_SHIFT_REPORT.CURRENT_SHIFT_PARAMETER[110]",
+      "machine_department": "Finisher",
+      "metadata_parameter": "Can Filling Time",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "PMS_CAN_WAITING_TIME",
+      "plc_tag": "MC_SHIFT_REPORT.CURRENT_SHIFT_PARAMETER[103]",
+      "machine_department": "Finisher",
+      "metadata_parameter": "Can Waiting Time",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "Kms",
+      "plc_tag": "MC_SHIFT_REPORT.CURRENT_SHIFT_PARAMETER[65]",
+      "machine_department": "Finisher",
+      "metadata_parameter": "Kms",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "Process Hank",
+      "plc_tag": "HANK_PROCESSED",
+      "machine_department": "Finisher",
+      "metadata_parameter": "Hank",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "A %",
+      "plc_tag": "QM_A_Percent",
+      "machine_department": "Finisher",
+      "metadata_parameter": "A",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "U%",
+      "plc_tag": "MODBUS_342",
+      "machine_department": "Finisher",
+      "metadata_parameter": "U",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "1m CV",
+      "plc_tag": "MODBUS_343",
+      "machine_department": "Finisher",
+      "metadata_parameter": "CV 1m",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "PMS_MACHINCE_NAME_HMI",
+      "plc_tag": "PMS_MACHINE_NAME",
+      "machine_department": "Finisher",
+      "metadata_parameter": "Machine Name",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "Sliver monitor deviation percentage",
+      "plc_tag": "SM_Dev_Percent",
+      "machine_department": "Finisher",
+      "metadata_parameter": "Sliver monitor fault Dev %",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "tich place count",
+      "plc_tag": "ThickPlaceCount",
+      "machine_department": "Finisher",
+      "metadata_parameter": "Thick Place Count",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "Sliver monitor%",
+      "plc_tag": "QM_A_Percent",
+      "machine_department": "Finisher",
+      "metadata_parameter": "A%",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "Direct packet byte",
+      "plc_tag": "HMI_EN_Energy",
+      "machine_department": "Comber",
+      "metadata_parameter": "Power Module",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "Direct packet byte",
+      "plc_tag": "HMI_EN_RDS",
+      "machine_department": "Comber",
+      "metadata_parameter": "Health Module",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "Shift KGS",
+      "plc_tag": "MC_SHIFT_REPORT.CURRENT_SHIFT_PARAMETER[34]",
+      "machine_department": "Comber",
+      "metadata_parameter": "Kgs",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "PF time hour",
+      "plc_tag": "MC_SHIFT_REPORT.INPUT_PARAMETERS[17]",
+      "machine_department": "Comber",
+      "metadata_parameter": "Power Fail Time Hour",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "PF time minute",
+      "plc_tag": "MC_SHIFT_REPORT.INPUT_PARAMETERS[18]",
+      "machine_department": "Comber",
+      "metadata_parameter": "Power Fail Time Minute",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "Shift HANKS",
+      "plc_tag": "MC_SHIFT_REPORT.CURRENT_SHIFT_PARAMETER[10]",
+      "machine_department": "Comber",
+      "metadata_parameter": "Hanks",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "Shift doffs",
+      "plc_tag": "MC_SHIFT_REPORT.CURRENT_SHIFT_PARAMETER[19]",
+      "machine_department": "Comber",
+      "metadata_parameter": "Doffs",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "Average Delivery",
+      "plc_tag": "MC_SHIFT_REPORT.CURRENT_SHIFT_PARAMETER[91]",
+      "machine_department": "Comber",
+      "metadata_parameter": "Delivery Speed",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "Coiler Sliver Stops",
+      "plc_tag": "MC_SHIFT_REPORT.CURRENT_SHIFT_PARAMETER[69]",
+      "machine_department": "Comber",
+      "metadata_parameter": "Sliver Monitor Stops",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "Empty LAP stop Motion Hour",
+      "plc_tag": "MC_SHIFT_REPORT.CURRENT_SHIFT_PARAMETER[23]",
+      "machine_department": "Comber",
+      "metadata_parameter": "Lap Waiting Time Hour",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "Empty LAP stop Motion Minute",
+      "plc_tag": "MC_SHIFT_REPORT.CURRENT_SHIFT_PARAMETER[24]",
+      "machine_department": "Comber",
+      "metadata_parameter": "Lap Waiting Time Minute",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "1Res. CAN not present Hour",
+      "plc_tag": "MC_SHIFT_REPORT.CURRENT_SHIFT_PARAMETER[20]",
+      "machine_department": "Comber",
+      "metadata_parameter": "Can Waiting Time Hour",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "1Res. CAN not present Minute",
+      "plc_tag": "MC_SHIFT_REPORT.CURRENT_SHIFT_PARAMETER[21]",
+      "machine_department": "Comber",
+      "metadata_parameter": "Can Waiting TIme Minute",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "BR Line 1 Status",
+      "plc_tag": "DI_CO_BR_RDY_1",
+      "machine_department": "Carding",
+      "metadata_parameter": "Blow Room Line 1 Status",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "BR Line 2 Status",
+      "plc_tag": "DI_CO_BR_RDY_2",
+      "machine_department": "Carding",
+      "metadata_parameter": "Blow Room Line 2 Status",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "LICKERIN 2 RPM",
+      "plc_tag": "LICKERIN2_RPM",
+      "machine_department": "Carding",
+      "metadata_parameter": "2nd Lickerin Speed",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "LICKERIN 3 RPM",
+      "plc_tag": "LICKERIN3_RPM",
+      "machine_department": "Carding",
+      "metadata_parameter": "3rd Lickerin Speed",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "Lickerin RPM",
+      "plc_tag": "LICKERIN1_RPM",
+      "machine_department": "Carding",
+      "metadata_parameter": "Lickerin Speed",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "Flats RPM",
+      "plc_tag": "HMI_FLATS_RPM",
+      "machine_department": "Carding",
+      "metadata_parameter": "Flats Speed",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "Chute opening roller RPM",
+      "plc_tag": "OPENING_ROLLER_RPM",
+      "machine_department": "Carding",
+      "metadata_parameter": "Chute Opening Roller Speed",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "Delivery 1m CV",
+      "plc_tag": "DEL_ONE_MTR_CV_VALUE",
+      "machine_department": "Carding",
+      "metadata_parameter": "Delivery 1mtr CV %",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "Delivery 5m CV",
+      "plc_tag": "OUT_STD",
+      "machine_department": "Carding",
+      "metadata_parameter": "Delivery 5mtr CV %",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "Pressure in Chute",
+      "plc_tag": "CHUTE_PR_REAL",
+      "machine_department": "Carding",
+      "metadata_parameter": "Chute Pressure",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "Card Feed Motor Speed",
+      "plc_tag": "HMI_FEED_ROLLER_RPM",
+      "machine_department": "Carding",
+      "metadata_parameter": "Card Feed roller Speed",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "Feed A %",
+      "plc_tag": "FEED_A_PER",
+      "machine_department": "Carding",
+      "metadata_parameter": "Feed A",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "Sliver A %",
+      "plc_tag": "DEL_A_PER",
+      "machine_department": "Carding",
+      "metadata_parameter": "Sliver A",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "Hank leveller",
+      "plc_tag": "Autoleveller_ON_OFF",
+      "machine_department": "Breaker",
+      "metadata_parameter": "Auto leveller",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "Production Hanks",
+      "plc_tag": "MC_SHIFT_REPORT.CURRENT_SHIFT_PARAMETER[18]",
+      "machine_department": "Breaker",
+      "metadata_parameter": "Current Shift Production Hanks",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "Production Kmtrs",
+      "plc_tag": "MC_SHIFT_REPORT.CURRENT_SHIFT_PARAMETER[65]",
+      "machine_department": "Breaker",
+      "metadata_parameter": "Current Shift Production in kmtrs",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "Production Kgs",
+      "plc_tag": "MC_SHIFT_REPORT.CURRENT_SHIFT_PARAMETER[20]",
+      "machine_department": "Breaker",
+      "metadata_parameter": "Current Shift Production in kgs",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "Energy Monitoring",
+      "plc_tag": "HMI_EN_Energy",
+      "machine_department": "Breaker",
+      "metadata_parameter": "Power Module",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "Health Monitoring",
+      "plc_tag": "HMI_EN_RDS",
+      "machine_department": "Breaker",
+      "metadata_parameter": "Health Module",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "PMS STOPPAGE REPORT",
+      "plc_tag": "PMS_Stoppages",
+      "machine_department": "Breaker",
+      "metadata_parameter": "Machine Stoppage Reason",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "Kgs",
+      "plc_tag": "MC_SHIFT_REPORT.CURRENT_SHIFT_PARAMETER[20]",
+      "machine_department": "Breaker",
+      "metadata_parameter": "Production in kg",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "kmtrs",
+      "plc_tag": "MC_SHIFT_REPORT.CURRENT_SHIFT_PARAMETER[65]",
+      "machine_department": "Breaker",
+      "metadata_parameter": "Production in km",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "Current_Shift Feed roller stops",
+      "plc_tag": "MC_SHIFT_REPORT.CURRENT_SHIFT_PARAMETER[22]",
+      "machine_department": "Breaker",
+      "metadata_parameter": "Feed Roller Stoppage",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "Current_Shift Feed sensor stops",
+      "plc_tag": "MC_SHIFT_REPORT.CURRENT_SHIFT_PARAMETER[23]",
+      "machine_department": "Breaker",
+      "metadata_parameter": "Feed Sensor Stoppage",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "Current_Shift_Feed_Stoppage_Time_Hour",
+      "plc_tag": "MC_SHIFT_REPORT.CURRENT_SHIFT_PARAMETER[24]",
+      "machine_department": "Breaker",
+      "metadata_parameter": "Feed Stoppage Time Hour",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "Current_Shift_Feed_Stoppage_Time_Minute",
+      "plc_tag": "MC_SHIFT_REPORT.CURRENT_SHIFT_PARAMETER[25]",
+      "machine_department": "Breaker",
+      "metadata_parameter": "Feed Stoppage Time Minute",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "Current_Shift_Drafting/Cylinder_Roller_stops",
+      "plc_tag": "MC_SHIFT_REPORT.CURRENT_SHIFT_PARAMETER[26]",
+      "machine_department": "Breaker",
+      "metadata_parameter": "Draft /Cylinder Roller Stoppage",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "Current_Shift_Web_Guide_stops",
+      "plc_tag": "MC_SHIFT_REPORT.CURRENT_SHIFT_PARAMETER[27]",
+      "machine_department": "Breaker",
+      "metadata_parameter": "Web guide Stoppage",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "CurrentShiftCoilerstops",
+      "plc_tag": "MC_SHIFT_REPORT.CURRENT_SHIFT_PARAMETER[28]",
+      "machine_department": "Breaker",
+      "metadata_parameter": "Coiler Stoppage",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "Current Shift Delivery Stoppage Time Hour",
+      "plc_tag": "MC_SHIFT_REPORT.CURRENT_SHIFT_PARAMETER[29]",
+      "machine_department": "Breaker",
+      "metadata_parameter": "Delivery Stoppage Time Hour",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "Current_Shift_Delivery_Stoppage_Time_Minute",
+      "plc_tag": "MC_SHIFT_REPORT.CURRENT_SHIFT_PARAMETER[30]",
+      "machine_department": "Breaker",
+      "metadata_parameter": "Delivery Stoppage Time Minute",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "Current_Shift_Other Stoppage U",
+      "plc_tag": "MC_SHIFT_REPORT.CURRENT_SHIFT_PARAMETER[61]",
+      "machine_department": "Breaker",
+      "metadata_parameter": "U Stops",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "Current_Shift_Other Stoppage CV",
+      "plc_tag": "MC_SHIFT_REPORT.CURRENT_SHIFT_PARAMETER[62]",
+      "machine_department": "Breaker",
+      "metadata_parameter": "CV stops",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "Current_Shift_Other Stoppage Thick Place",
+      "plc_tag": "MC_SHIFT_REPORT.CURRENT_SHIFT_PARAMETER[63]",
+      "machine_department": "Breaker",
+      "metadata_parameter": "Thick Place stops",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "Spectrogram",
+      "plc_tag": "MC_SHIFT_REPORT.CURRENT_SHIFT_PARAMETER[64]",
+      "machine_department": "Breaker",
+      "metadata_parameter": "Spectrogram stops",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "Current_Shift_Other Stoppage Servo Drive",
+      "plc_tag": "MC_SHIFT_REPORT.CURRENT_SHIFT_PARAMETER[34]",
+      "machine_department": "Breaker",
+      "metadata_parameter": "Servo Drive stops",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "Current_Shift_Other Stoppage Time Hour",
+      "plc_tag": "MC_SHIFT_REPORT.CURRENT_SHIFT_PARAMETER[36]",
+      "machine_department": "Breaker",
+      "metadata_parameter": "Other Stoppage Time Hour",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "Current_Shift_Other Stoppage Time Minute",
+      "plc_tag": "MC_SHIFT_REPORT.CURRENT_SHIFT_PARAMETER[37]",
+      "machine_department": "Breaker",
+      "metadata_parameter": "Other Stoppage Time Minute",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "Can rejection",
+      "plc_tag": "MC_SHIFT_REPORT.CURRENT_SHIFT_PARAMETER[110]",
+      "machine_department": "Breaker",
+      "metadata_parameter": "Thick Places Can Rejection Count",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "hmi_doff_length",
+      "plc_tag": "hmi_doff_length",
+      "machine_department": "Breaker",
+      "metadata_parameter": "Doff Length",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "Feed_Sl_Wt",
+      "plc_tag": "Feed_Sl_Wt",
+      "machine_department": "Breaker",
+      "metadata_parameter": "Feed weight",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "Targ_Sl_Wt",
+      "plc_tag": "Targ_Sl_Wt",
+      "machine_department": "Breaker",
+      "metadata_parameter": "Target weight",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "TSW_UNITS_INDEX",
+      "plc_tag": "TSW_UNITS_INDEX",
+      "machine_department": "Breaker",
+      "metadata_parameter": "TSW UNITS INDEX",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "CV 5cm%",
+      "plc_tag": "cv_5cm",
+      "machine_department": "Breaker",
+      "metadata_parameter": "CV%(5Cm)",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "CV 10cm",
+      "plc_tag": "cv_10cm",
+      "machine_department": "Breaker",
+      "metadata_parameter": "CV%(10Cm)",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "CV 25cm",
+      "plc_tag": "cv_25cm",
+      "machine_department": "Breaker",
+      "metadata_parameter": "CV%(25Cm)",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "CV 50cm",
+      "plc_tag": "cv_50cm",
+      "machine_department": "Breaker",
+      "metadata_parameter": "CV%(50Cm)",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "CV 1m",
+      "plc_tag": "cv_100cm",
+      "machine_department": "Breaker",
+      "metadata_parameter": "CV%(1m)",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "CV 3m",
+      "plc_tag": "cv_300cm",
+      "machine_department": "Breaker",
+      "metadata_parameter": "CV%(3m)",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "CV 5m",
+      "plc_tag": "cv_500cm",
+      "machine_department": "Breaker",
+      "metadata_parameter": "CV%(5m)",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "Shift Production in Hanks",
+      "plc_tag": "MC_SHIFT_REPORT.CURRENT_SHIFT_PARAMETER[18]",
+      "machine_department": "Lapformer",
+      "metadata_parameter": "Production",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "Shift Production in Kgs",
+      "plc_tag": "MC_SHIFT_REPORT.CURRENT_SHIFT_PARAMETER[51]",
+      "machine_department": "Lapformer",
+      "metadata_parameter": "Production in kg",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "Between Lap CV",
+      "plc_tag": "CV_LAP_PERCENT",
+      "machine_department": "Lapformer",
+      "metadata_parameter": "B/w Lap CV",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "MACHINE_STATUS",
+      "plc_tag": "MACHINE_STATUS",
+      "machine_department": "Lapformer",
+      "metadata_parameter": "Machine Status",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "Direct packet byte",
+      "plc_tag": "HMI_EN_Energy",
+      "machine_department": "Lapformer",
+      "metadata_parameter": "Power Module",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "Direct packet byte",
+      "plc_tag": "HMI_EN_RDS",
+      "machine_department": "Lapformer",
+      "metadata_parameter": "Health Module",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "Powerfail_Time_Hour",
+      "plc_tag": "MC_SHIFT_REPORT.INPUT_PARAMETERS[14]",
+      "machine_department": "Lapformer",
+      "metadata_parameter": "Power Fail Time Hour",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "Powerfail_Time_Minute",
+      "plc_tag": "MC_SHIFT_REPORT.INPUT_PARAMETERS[15]",
+      "machine_department": "Lapformer",
+      "metadata_parameter": "Power Fail Time Minute",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "No of Doff",
+      "plc_tag": "MC_SHIFT_REPORT.CURRENT_SHIFT_PARAMETER[19]",
+      "machine_department": "Lapformer",
+      "metadata_parameter": "Number of Doff",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "Hanks",
+      "plc_tag": "MC_SHIFT_REPORT.CURRENT_SHIFT_PARAMETER[18]",
+      "machine_department": "Lapformer",
+      "metadata_parameter": "Delivery Hanks",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "Kgs",
+      "plc_tag": "MC_SHIFT_REPORT.CURRENT_SHIFT_PARAMETER[51]",
+      "machine_department": "Lapformer",
+      "metadata_parameter": "Production kgs",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "Doff Unit Consumed",
+      "plc_tag": "DOFF_REPORT1[15]",
+      "machine_department": "Lapformer",
+      "metadata_parameter": "Units Consumed",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "Doff Time Mins",
+      "plc_tag": "DOFF_REPORT1[4]",
+      "machine_department": "Lapformer",
+      "metadata_parameter": "DOFF Time Minute",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "Doff Time Sec",
+      "plc_tag": "DOFF_REPORT1[5]",
+      "machine_department": "Lapformer",
+      "metadata_parameter": "DOFF Time Seconds",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "Lap Weight",
+      "plc_tag": "DOFF_REPORT1[17]",
+      "machine_department": "Lapformer",
+      "metadata_parameter": "DOFF Per lap weight",
+      "status": "configured"
     }
   ],
   "entry_schema": {

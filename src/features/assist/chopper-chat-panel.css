@@ -1,0 +1,33 @@
+.chopperPanel{display:flex;flex-direction:column;height:min(780px,80dvh);max-width:860px;margin:0 auto;border:1px solid var(--line);border-radius:16px;background:var(--panel);color:var(--text);overflow:hidden}
+.chopperPanelHeader{display:flex;align-items:center;gap:12px;padding:16px 20px;border-bottom:1px solid var(--line)}
+.chopperPanelAvatar{display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:50%;background:var(--accentbg);color:var(--accent);flex-shrink:0}
+.chopperPanelHeader div{flex:1;min-width:0}
+.chopperPanelHeader h2{margin:0;font-size:16px}
+.chopperPanelHeader p{margin:2px 0 0;color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chopperPanelMessages{flex:1;overflow:auto;padding:20px;display:flex;flex-direction:column;gap:14px}
+.chopperPanelWelcome{margin:auto;text-align:center;color:var(--muted);display:grid;justify-items:center;gap:8px;max-width:320px}
+.chopperPanelWelcome h3{margin:0;color:var(--text)}
+.chopperPanelWelcome p{margin:0}
+.chopperPanelMessage{max-width:88%;display:grid;gap:4px}
+.chopperPanelMessage.user{align-self:flex-end;justify-items:end}
+.chopperPanelMessage.assistant{align-self:flex-start}
+.chopperPanelMessage>small{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.03em}
+.chopperPanelMessage.user .chopperReply{background:var(--accent);color:#fff;border-radius:14px 14px 4px 14px;padding:10px 14px}
+.chopperPanelMessage.assistant .chopperReply{background:var(--bg,rgba(0,0,0,.03));border-radius:14px 14px 14px 4px;padding:10px 14px}
+.chopperPanelMessage .chopperReply>:first-child{margin-top:0}
+.chopperPanelMessage .chopperReply>:last-child{margin-bottom:0}
+.chopperPanelMessage details{font-size:13px;color:var(--muted)}
+.chopperPanelMessage pre{white-space:pre-wrap;overflow-wrap:anywhere}
+.chopperPanelBusy{color:var(--muted);font-size:13px}
+.chopperPanelError{color:var(--fail,#b42318);padding:0 20px}
+.chopperPanelAttachments{display:flex;flex-wrap:wrap;gap:8px;padding:0 20px}
+.chopperPanelAttachments span{display:inline-flex;align-items:center;gap:6px;padding:4px 8px;border:1px solid var(--line2,var(--line));border-radius:20px;font-size:12px}
+.chopperPanelAttachments button{display:inline-flex;border:0;background:none;cursor:pointer;color:var(--muted)}
+.chopperPanelComposer{display:flex;align-items:flex-end;gap:8px;padding:14px 20px;border-top:1px solid var(--line)}
+.chopperPanelComposer textarea{flex:1;resize:none;padding:10px 12px;border:1px solid var(--line2,var(--line));border-radius:10px;font:inherit;color:inherit;background:var(--panel)}
+.chopperPanelAttachMenu{position:relative}
+.chopperPanelAttachMenuList{position:absolute;bottom:calc(100% + 6px);left:0;display:flex;flex-direction:column;min-width:170px;padding:6px;border:1px solid var(--line);border-radius:10px;background:var(--panel);box-shadow:0 10px 30px #0003;z-index:3}
+.chopperPanelAttachMenuList button{display:flex;align-items:center;gap:8px;padding:8px 10px;border:0;border-radius:7px;background:none;color:inherit;text-align:left;cursor:pointer;font-size:13px}
+.chopperPanelAttachMenuList button:hover{background:var(--panel2,rgba(0,0,0,.04))}
+.chopperPanelChoices{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+@media(max-width:700px){.chopperPanel{height:calc(100dvh - 160px);border-radius:0}}

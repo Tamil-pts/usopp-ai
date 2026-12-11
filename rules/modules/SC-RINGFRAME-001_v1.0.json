@@ -1,0 +1,39 @@
+{
+  "id": "SC-RINGFRAME-001",
+  "name": "Read machine status (Group Code 20) extended shift telemetry block",
+  "description": "The Spin Connect Read Machine Status response (Group Code 20, 2Q group) shall report the extended per-shift telemetry block (Overall Machine Utilization %, Production efficiency %, Production Kgs, Ukg, Lot Name, Speed up/Down, TPI set for the current shift and 7 previous shifts) and the Group size byte shall be updated to 178 to match the larger packet.",
+  "version": "1.0",
+  "enabled": false,
+  "reviewStatus": "Needs engineer review",
+  "machineDepartment": "Ringframe",
+  "machineModels": [
+    "All"
+  ],
+  "machineScope": [
+    "Ringframe"
+  ],
+  "category": "Logic with condition",
+  "featureName": "Spin Connect",
+  "featureId": "spin_connect",
+  "ruleScope": "Spin Connect",
+  "subroutine": "mms_nw_rCyclic.st",
+  "groupCode": 20,
+  "logicAlternatives": [
+    "nw_snd_buffer[4] := 178;"
+  ],
+  "exactLogic": "nw_snd_buffer[4] := 178;(*Group size bytes lsb for 2Q*)",
+  "expected": "Group Code 20 response reports 178 bytes for the 2Q group, including the extended per-shift telemetry fields.",
+  "variable": "stringlength",
+  "acceptedVariables": [
+    "stringlength"
+  ],
+  "allowedDatatypes": [
+    "UINT"
+  ],
+  "sourceFiles": [
+    "mms_nw_rCyclic.st",
+    "mms_nw_r.var"
+  ],
+  "kind": "exact_logic_declaration",
+  "notes": "Diffed against the Ring frame base project LRJ9SX_PV19039_base: Group size byte for Group Code 20 grew from 154 to 178 bytes to carry the new per-shift utilization/efficiency/production/lot-name/speed/TPI fields. 'stringlength' (UINT) was added to compute each fixed 50-byte Lot Name field's padding via strlen()/memset()."
+}

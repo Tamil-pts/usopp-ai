@@ -1,9 +1,9 @@
 import {useAccount} from '../account/AuthProvider';
 import {visibleModules} from '../../shared/workspaceModules';
-import {assistantTasks,startAssistantTask,suggestedTask,type AssistantTask} from './taskActions';
+import {assistantTasks,type AssistantTask} from './taskActions';
 import {useEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
-import {Bot,Expand,RotateCcw,Send,X,Paperclip,FolderUp,FileUp,Maximize2,Minimize2,Minus,Plus,Sparkles} from 'lucide-react';
+import {Bot,Expand,FolderUp,Paperclip,Plus,Minus,Maximize2,Minimize2,Send,X} from 'lucide-react';
 import {requestChopper} from './chopperRequest';
 import {ChopperReply} from './ChopperReply';
 import {SpeechInput} from './SpeechInput';
@@ -17,11 +17,11 @@ import './chopper-quick-help.css';
 import {openDashboardBuilder,isWorkHubDashboardRequest} from '../workhub/dashboards/bridge';
 
 type WindowContext={page:string;label:string;projectName?:string;projectPath?:string;details?:Record<string,unknown>;findings?:any[];counts?:Record<string,number>};
-type Message={role:'user'|'assistant';text:string;scope:string;source?:string;evidence?:any[];contextUsage?:any;retrieval?:any;taskId?:string;taskPrompt?:string;actionCard?:any};
+type Choice={label:string;action:string};
+type Message={role:'user'|'assistant';text:string;scope:string;source?:string;evidence?:any[];contextUsage?:any;retrieval?:any;actionCard?:any;choices?:Choice[]};
 
 export function ChopperQuickHelp({context,onOpenChat,placement='floating'}:{context:WindowContext;onOpenChat:()=>void;placement?:'floating'|'top'}){
  const {user}=useAccount();const modules=visibleModules(user);
- const [mode,setMode]=useState('tasks'),[taskSearch,setTaskSearch]=useState('');
  const [open,setOpen]=useState(false),[question,setQuestion]=useState(''),[messages,setMessages]=useState<Message[]>([]);
  const [busy,setBusy]=useState(false),[progress,setProgress]=useState(''),[error,setError]=useState('');
  const [actionState,setActionState]=useState<any>(null);
@@ -36,10 +36,11 @@ export function ChopperQuickHelp({context,onOpenChat,placement='floating'}:{cont
  const launcher=useRef<HTMLButtonElement>(null),input=useRef<HTMLTextAreaElement>(null),scroll=useRef<HTMLDivElement>(null),controller=useRef<AbortController|null>(null),lock=useRef(false);
  const close=()=>{setOpen(false);setMinimized(false);launcher.current?.focus()};
  const newChat=()=>{setMessages([]);setError('');setAttachments([]);setActionState(null);setQuestion('');setProgress('');};
+ const suggestedTasks=assistantTasks.filter(task=>modules.includes(task.module)&&(!user.isDemo||task.module!=='workhub')).slice(0,8);
 
  useEffect(()=>()=>controller.current?.abort(),[]);
  useEffect(()=>{const openExternal=()=>{setOpen(true);setMinimized(false)};window.addEventListener('usopp-open-chopper',openExternal);return()=>window.removeEventListener('usopp-open-chopper',openExternal)},[]);
-useEffect(()=>{if(!open)return;input.current?.focus();const key=(event:KeyboardEvent)=>{if(event.key==='Escape'&&!(event.target instanceof Element&&event.target.closest('dialog[open]'))){event.preventDefault();close()}};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key)},[open]);
+ useEffect(()=>{if(!open)return;input.current?.focus();const key=(event:KeyboardEvent)=>{if(event.key==='Escape'&&!(event.target instanceof Element&&event.target.closest('dialog[open]'))){event.preventDefault();close()}};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key)},[open]);
  useEffect(()=>{if(scroll.current)scroll.current.scrollTop=scroll.current.scrollHeight},[messages,progress,open]);
 
  async function attachProject(files:File[]){
@@ -50,8 +51,10 @@ useEffect(()=>{if(!open)return;input.current?.focus();const key=(event:KeyboardE
    const staged=await stageBrowserProject({projectFiles:files,projectName:name});
    const item:ChatAttachment={id:crypto.getRandomValues(new Uint32Array(2)).join('-'),name,kind:'project',text:'',projectPath:staged.projectPath,projectName:staged.projectName,notice:`${staged.uploadedFiles} files`};
    setAttachments(curr=>[...curr,item]);
-   setMessages(curr=>[...curr,{role:'assistant',scope:context.label,text:`Project folder uploaded: **${name}** (${staged.uploadedFiles} files). You can now ask to validate, compare, or analyze it.`}]);
-   setMode('chat');
+   setMessages(curr=>[...curr,{role:'assistant',scope:context.label,text:`Project folder uploaded: **${name}** (${staged.uploadedFiles} files). This project is now selected for your questions.`,choices:[
+    {label:'Explain machine functions',action:'suggest:Explain the machine functions and operating sequence of this project, with source evidence.'},
+    {label:'Run ByteMap validation',action:'suggest:Run ByteMap validation on this project and summarize the results.'},
+   ]}]);
   }catch(e){setError((e as Error).message);}
   finally{lock.current=false;setBusy(false);setProgress('');}
  }
@@ -66,32 +69,36 @@ useEffect(()=>{if(!open)return;input.current?.focus();const key=(event:KeyboardE
     added.push(item);
    }
    setAttachments(curr=>[...curr,...added]);
-   setMessages(curr=>[...curr,{role:'assistant',scope:context.label,text:`Attached ${added.length} file(s): ${added.map(a=>a.name).join(', ')}.`}]);
-   setMode('chat');
+   setMessages(curr=>[...curr,{role:'assistant',scope:context.label,text:`Attached ${added.length} file(s): ${added.map(a=>a.name).join(', ')}.`,choices:[
+    {label:'Review and summarize this',action:'suggest:Review the attached file(s) and summarize what you find, including anything that looks wrong.'},
+   ]}]);
   }catch(e){setError((e as Error).message);}
   finally{lock.current=false;setBusy(false);setProgress('');}
  }
 
- function start(task:AssistantTask,prompt=question){
-  setMode('chat');
+ function choose(action:string){
+  if(lock.current)return;
+  if(action.startsWith('suggest:')){void ask(action.slice(8));return;}
+ }
+
+ function start(task:AssistantTask){
   const taskMap:Record<string,string>={
-   frd: 'Create an new project and FRD',
+   frd: 'Create an FRD',
    mom: 'Create meeting minutes and MOM',
-   test: 'Create validation report and test cases',
-   fat: 'Create FAT document and quality report',
-   closure: 'Create project closure report',
+   test: 'Create a test report',
+   fat: 'Create a FAT document',
+   closure: 'Create a closure report',
    flowchart: 'Create flowchart and infographic',
    mindmap: 'Create mind map and subsystem breakdown',
    project: 'Create new project pack',
    compare: 'Compare two projects in MatchView',
    validation: 'Validate project in ByteMap',
   };
-  const command = taskMap[task.id] || `Create ${task.name}`;
-  void ask(command);
+  void ask(taskMap[task.id]||`Create ${task.name}`);
  }
 
  async function ask(text=question,guideOnly=false){
-  text=text.trim();if(!text||lock.current)return;setMode('chat');lock.current=true;setBusy(true);setError('');setQuestion('');setProgress('Preparing help…');
+  text=text.trim();if(!text||lock.current)return;lock.current=true;setBusy(true);setError('');setQuestion('');setProgress('Preparing help…');
   const scope=context.label,abort=new AbortController();controller.current=abort;
   const history=messages.slice(-6).map(message=>({role:message.role,content:`[${message.scope}] ${message.text.slice(0,1600)}`}));
   setMessages(current=>[...current.slice(-29),{role:'user',text,scope}]);
@@ -158,7 +165,7 @@ useEffect(()=>{if(!open)return;input.current?.focus();const key=(event:KeyboardE
   ) : (<section id="chopper-quick-help" role="dialog" aria-modal="false" aria-labelledby="chopper-quick-title" className={'chopperQuickPanel'+(placement==='top'?' topCentered':'')+(maximized?' isMaximized':'')}>
    <header>
     <span className="chopperQuickAvatar"><Bot size={22}/></span>
-    <div><h2 id="chopper-quick-title">Chopper</h2><p>Create, compare, analyze and get help</p></div>
+    <div><h2 id="chopper-quick-title">Chopper</h2><p>{context.label}</p></div>
     <div className="chopperHeaderActions">
      <button type="button" className="btn chopperNewChatBtn" title="Start a fresh conversation" aria-label="New chat" onClick={newChat}><Plus size={14}/><span>New</span></button>
      <button type="button" className="btn" title="Minimize panel" aria-label="Minimize" onClick={()=>setMinimized(true)}><Minus size={15}/></button>
@@ -167,58 +174,37 @@ useEffect(()=>{if(!open)return;input.current?.focus();const key=(event:KeyboardE
      <button type="button" className="btn" aria-label="Close Chopper chat" onClick={close}><X size={17}/></button>
     </div>
    </header>
-   <>
-  <div className="chopperQuickContext"><span>Current window</span><b>{context.label}</b>{context.details?.target!=null&&<small>{String(context.details.target)}</small>}</div>
-  <div className="chopperTaskTabs"><button type="button" className="btn" aria-pressed={mode==='tasks'} onClick={()=>setMode('tasks')}>Start a task</button><button type="button" className="btn" aria-pressed={mode==='chat'} onClick={()=>setMode('chat')}>Ask Chopper</button></div>
-  {mode==='tasks'&&<div className="chopperTaskCatalog">
-   <div className="chopperQuickUploadShortcuts">
-    <button type="button" className="btn actionUploadDirectBtn" onClick={()=>projectPicker.current?.click()}><FolderUp size={14}/> Upload project folder</button>
-    <button type="button" className="btn actionUploadDirectBtn" onClick={()=>filePicker.current?.click()}><FileUp size={14}/> Upload files / workbook</button>
+   <div className="chopperQuickMessages" ref={scroll} role="log" aria-label="Chopper conversation" aria-live="polite">
+    {!messages.length&&<div className="chopperQuickWelcome">
+     <Bot size={28}/><h3>How can I help?</h3>
+     <p>Ask a question, attach a file, or upload a project folder for context.</p>
+     {!!suggestedTasks.length&&<div className="chopperQuickChoices">{suggestedTasks.map(task=><button type="button" className="btn" key={task.id} onClick={()=>start(task)}>{task.name}</button>)}</div>}
+    </div>}
+    {messages.map((message,index)=><article key={index} className={'chopperQuickMessage '+message.role}>
+     <small>{message.role==='assistant'?'Chopper':'You'} · {message.scope}</small>
+     {message.actionCard?<ChopperActionCard card={message.actionCard} onAnswer={ans=>void ask(ans)} onOpenFeature={feature=>{close();const target=feature==='workhub'?'home':feature;if(target&&target!=='chatbot'){navigateRoute({page:target});}else{onOpenChat();}}} onUploadFolder={()=>projectPicker.current?.click()} onUploadFile={()=>filePicker.current?.click()} disabled={busy}/>:<ChopperReply text={message.text}/>}
+     {message.role==='assistant'&&<ContextUsage usage={message.contextUsage} retrieval={message.retrieval}/>}
+     {!!message.evidence?.length&&<details><summary>Evidence ({message.evidence.length})</summary>{message.evidence.map((item,i)=><div key={i}><b>{item.sourceId?`[${item.sourceId}] `:''}{item.file}{item.line?`:${item.line}`:''}</b><pre>{item.excerpt}</pre></div>)}</details>}
+     {!!message.choices?.length&&<div className="chopperQuickChoices">{message.choices.map(choice=><button type="button" className="btn" key={choice.action} disabled={busy} onClick={()=>choose(choice.action)}>{choice.label}</button>)}</div>}
+     {message.source==='local-window-guide'&&<small>Workflow guide · deterministic results remain in the workspace.</small>}
+    </article>)}
+    {busy&&<p className="chopperQuickBusy" role="status">{progress||'Chopper is thinking…'}</p>}
    </div>
-   <label>Find a task<input aria-label="Find Chopper task" value={taskSearch} onChange={e=>setTaskSearch(e.target.value)} placeholder="FRD, flowchart, compare, validation?"/></label>
-   <div>{assistantTasks.filter(task=>modules.includes(task.module)&&(!user.isDemo||task.module!=='workhub')&&(task.name+' '+task.description+' '+task.category).toLowerCase().includes(taskSearch.toLowerCase())).map(task=><button type="button" key={task.id} onClick={()=>start(task)}><small>{task.category}</small><strong>{task.name}</strong><span>{task.description}</span></button>)}</div>
-   <small>Select a task or upload files. Chopper will execute the action directly in chat.</small>
-  </div>}
-  <div hidden={mode!=='chat'} className="chopperQuickMessages" ref={scroll} role="log" aria-label="Chopper conversation" aria-live="polite">
-   {!messages.length&&<div className="chopperQuickWelcome"><Bot size={28}/><h3>How can I help?</h3><p>Upload a project folder or files, ask to validate or compare, or create projects and documents.</p></div>}
-   {messages.map((message,index)=><article key={index} className={'chopperQuickMessage '+message.role}><small>{message.role==='assistant'?'Chopper':'You'} · {message.scope}</small>{message.actionCard?<ChopperActionCard card={message.actionCard} onAnswer={ans=>void ask(ans)} onOpenFeature={feature=>{close();const target=feature==='workhub'?'home':feature;if(target&&target!=='chatbot'){navigateRoute({page:target});}else{onOpenChat();}}} onUploadFolder={()=>projectPicker.current?.click()} onUploadFile={()=>filePicker.current?.click()} disabled={busy}/>:<ChopperReply text={message.text}/>}{message.taskId&&assistantTasks.find(t=>t.id===message.taskId)&&<button type="button" className="btn primary" onClick={()=>start(assistantTasks.find(t=>t.id===message.taskId)!,message.taskPrompt)}>Start this task</button>}<ContextUsage usage={message.contextUsage} retrieval={message.retrieval}/>{message.evidence?.length? <details><summary>View evidence ({message.evidence.length})</summary>{message.evidence.map((item,i)=><div key={i}><b>{item.sourceId?`[${item.sourceId}] `:''}{item.file}{item.line?`:${item.line}`:''}</b><pre>{item.excerpt}</pre></div>)}</details>:null}{message.source==='local-window-guide'&&<small>Workflow guide · deterministic results remain in the workspace.</small>}</article>)}
-   {busy&&(
-    <div className="chopperBusyAnimationBox" role="status">
-     <div className="chopperCubeWrapper">
-      <div className="chopperCube">
-       <div className="cubeFace cubeFront"/>
-       <div className="cubeFace cubeBack"/>
-       <div className="cubeFace cubeRight"/>
-       <div className="cubeFace cubeLeft"/>
-       <div className="cubeFace cubeTop"/>
-       <div className="cubeFace cubeBottom"/>
-      </div>
-      <div className="chopperRobotPulse">
-       <Bot size={18} className="chopperMascotFlip"/>
-      </div>
+   {error&&<p className="chopperQuickError" role="alert">{error}</p>}
+   {attachments.length>0&&<div className="chopperQuickAttachments">{attachments.map(att=><span key={att.id} className="quickAttachChip"><Paperclip size={12}/>{att.name}<button type="button" onClick={()=>setAttachments(curr=>curr.filter(a=>a.id!==att.id))}><X size={12}/></button></span>)}</div>}
+   <div className="chopperQuickSuggestions"><button type="button" className="btn" disabled={busy} onClick={()=>void ask('Explain how to use this window, step by step.',true)}>Window guide</button><button type="button" className="btn" disabled={busy} onClick={()=>void ask('Explain the current reported findings and the next action. Do not infer a pass or failure without evidence.')}>Explain findings</button></div>
+   <form onSubmit={event=>{event.preventDefault();void ask()}}><label className="chopperQuickInputLabel" htmlFor="chopper-quick-question">Ask Chopper</label>
+    <input type="file" multiple hidden ref={projectPicker} {...({webkitdirectory:'',directory:''} as any)} onChange={e=>{const f=Array.from(e.target.files||[]);e.target.value='';void attachProject(f);}}/>
+    <input type="file" multiple hidden ref={filePicker} onChange={e=>{const f=Array.from(e.target.files||[]);e.target.value='';void attachFiles(f);}}/>
+    <div>
+     <div className="chopperQuickAttachMenuWrap">
+      <button type="button" className="btn chatAttachButton" title="Attach files or a project folder" aria-label="Attach files or a project folder" aria-expanded={attachmentMenu} disabled={busy} onClick={()=>setAttachmentMenu(v=>!v)}><Paperclip size={16}/></button>
+      {attachmentMenu&&<div className="chopperQuickAttachMenu" role="menu"><button type="button" role="menuitem" onClick={()=>{setAttachmentMenu(false);filePicker.current?.click();}}><Paperclip size={14}/>Files</button><button type="button" role="menuitem" onClick={()=>{setAttachmentMenu(false);projectPicker.current?.click();}}><FolderUp size={14}/>Project folder</button></div>}
      </div>
-     <div className="chopperBusyText">
-      <strong>Chopper is executing…</strong>
-      <p>{progress||'Analyzing projects, checking logic and generating cards…'}</p>
-     </div>
+     <textarea ref={input} id="chopper-quick-question" rows={2} maxLength={4000} value={question} placeholder="Ask Chopper a question..." onChange={event=>setQuestion(event.target.value)} onKeyDown={event=>{if(event.key==='Enter'&&!event.shiftKey&&!event.nativeEvent.isComposing){event.preventDefault();void ask()}}}/>
+     <SpeechInput disabled={busy} maxLength={4000-question.length-(question.trim()?1:0)} onText={text=>{setQuestion(current=>current.trim()?current+'\n'+text:text);setError('');requestAnimationFrame(()=>input.current?.focus());}}/>
+     <button type="submit" className="btn primary" disabled={busy||!question.trim()} aria-label="Send"><Send size={18}/></button>
     </div>
-   )}
-  </div>
-  {error&&<p className="chopperQuickError" role="alert">{error}</p>}
-  {attachments.length>0&&<div className="chopperQuickAttachments">{attachments.map(att=><span key={att.id} className="quickAttachChip"><Paperclip size={12}/>{att.name}<button type="button" onClick={()=>setAttachments(curr=>curr.filter(a=>a.id!==att.id))}><X size={12}/></button></span>)}</div>}
-  <div className="chopperQuickSuggestions"><button className="btn" disabled={busy} onClick={()=>void ask('Explain how to use this window, step by step.',true)}>Window guide</button><button className="btn" disabled={busy} onClick={()=>void ask('Explain the current reported findings and the next action. Do not infer a pass or failure without evidence.')}>Explain findings</button><button className="btn" disabled={busy||!messages.length} title="Clear this help conversation" aria-label="Clear Chopper help conversation" onClick={newChat}><RotateCcw size={14}/></button></div>
-  <form onSubmit={event=>{event.preventDefault();void ask()}}><label className="chopperQuickInputLabel" htmlFor="chopper-quick-question">Ask Chopper</label>
-   <input type="file" multiple hidden ref={projectPicker} {...({webkitdirectory:'',directory:''} as any)} onChange={e=>{const f=Array.from(e.target.files||[]);e.target.value='';void attachProject(f);}}/>
-   <input type="file" multiple hidden ref={filePicker} onChange={e=>{const f=Array.from(e.target.files||[]);e.target.value='';void attachFiles(f);}}/>
-   <div>
-    <button type="button" className="btn chatAttachButton" title="Upload project folder or files" aria-label="Upload files or folder" disabled={busy} onClick={()=>setAttachmentMenu(v=>!v)}><Paperclip size={16}/></button>
-    {attachmentMenu&&<div className="chopperQuickAttachMenu"><button type="button" className="btn" onClick={()=>{setAttachmentMenu(false);projectPicker.current?.click();}}><FolderUp size={14}/> Upload project folder</button><button type="button" className="btn" onClick={()=>{setAttachmentMenu(false);filePicker.current?.click();}}><FileUp size={14}/> Upload files / workbooks</button></div>}
-    <textarea ref={input} id="chopper-quick-question" rows={2} maxLength={4000} value={question} placeholder="Ask Chopper to execute a task, validate, or compare…" onChange={event=>setQuestion(event.target.value)} onKeyDown={event=>{if(event.key==='Enter'&&!event.shiftKey&&!event.nativeEvent.isComposing){event.preventDefault();void ask()}}}/>
-    <SpeechInput disabled={busy} maxLength={4000-question.length-(question.trim()?1:0)} onText={text=>{setQuestion(current=>current.trim()?current+'\n'+text:text);setError('');requestAnimationFrame(()=>input.current?.focus());}}/>
-    <button className="btn primary" disabled={busy||(!question.trim()&&!attachments.length)} aria-label="Send question"><Send size={18}/></button>
-   </div>
-   <small>Ask for a task or upload files. Chopper will execute the action and show the summary card.</small>
-  </form>
-   </>
+   </form>
   </section>),document.body)}</>;
 }

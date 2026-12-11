@@ -1,4 +1,4 @@
-import {useEffect,useMemo,useRef,useState,type PointerEvent,type KeyboardEvent} from 'react';
+import {useEffect,useMemo,useRef,useState,type PointerEvent,type KeyboardEvent,type ReactNode} from 'react';
 import {Expand,Minimize2,MoveDiagonal2} from 'lucide-react';
 import {MissingSheet2Dialog,qualityDescription,useMetadataQuality,type QualityState,type QualityFocus} from './MetadataQuality';
 import {MetadataRenameDialog,type MetadataRename} from './MetadataRenameDialog';
@@ -7,6 +7,7 @@ type Sheet={name:string;headers:string[];rows:Record<string,any>[]};
 type DataModelParameter={name?:string;tagName?:string;canonicalName?:string;aliases?:string[];tdEngineKey?:string;mongoKey?:string;dataType?:string;groupCodes?:unknown[];groupCode?:unknown;groupCodeSource?:string;kind?:string;sheet?:string;source?:string;ignoreNameSeparators?:boolean;required?:boolean};
 type DataModel={id:string;service:string;serviceName?:string;machine:string;parameters:DataModelParameter[]};
 type CoverageRow={key:string;name:string;dataType:string;group:string;module:string;status:'Available'|'Missing';generated:string;required:boolean};
+type MergedCoverageRow={key:string;name:string;group:string;dataType:string;statuses:Record<string,'Available'|'Missing'>;modules:Record<string,string>};
 
 const normalizedHeader=(value:string)=>String(value||'').toLowerCase().replace(/[^a-z0-9]+/g,'');
 const groupHeaders=new Set(['groupcode','group','groupid']);
@@ -23,8 +24,25 @@ const normalizeParameter=(value:unknown,ignoreSeparators:boolean)=>{
   return ignoreSeparators?raw.replace(/[\s_]+/g,''):raw;
 };
 const namesFor=(parameter:DataModelParameter)=>[parameter.name,parameter.tagName,parameter.canonicalName,...(parameter.aliases||[]),parameter.tdEngineKey,parameter.mongoKey].map(v=>String(v||'').trim()).filter(Boolean);
+type GeneratedParameter={group:string;name:string;sheet:string};
+function computeCoverage(model:DataModel|undefined,generated:GeneratedParameter[]):{rows:CoverageRow[];excluded:number} {
+  if(!model)return {rows:[],excluded:0};
+  const output:CoverageRow[]=[];let excluded=0;
+  for(const parameter of model.parameters||[]){
+    const groups=(Array.isArray(parameter.groupCodes)?parameter.groupCodes:[]).map(normalizeGroup).filter(Boolean);
+    if(parameter.kind==='server'||parameter.kind==='formula'||!groups.length){excluded++;continue}
+    const aliases=namesFor(parameter);
+    const compact=parameter.ignoreNameSeparators===true;
+    const normalizedNames=new Set(aliases.map(name=>normalizeParameter(name,compact)));
+    for(const group of groups){
+      const found=generated.filter(item=>item.group===group&&normalizedNames.has(normalizeParameter(item.name,compact)));
+      output.push({key:`${parameter.sheet||parameter.source||'module'}:${group}:${parameter.name||parameter.tagName}:${output.length}`,name:parameter.name||parameter.tagName||parameter.canonicalName||'',dataType:parameter.dataType||'',group,module:parameter.sheet||parameter.source||'Unspecified module',status:found.length?'Available':'Missing',generated:found.map(item=>`${item.name} (${item.sheet})`).join(', ')||'—',required:parameter.required!==false});
+    }
+  }
+  return {rows:output,excluded};
+}
 
-export function WorkbookViewer({path,sessionId,source,projectName,machineDepartment,onUse,referenceSessionId,onQualityChange,qualityFocus}:{path?:string;sessionId?:string;source:'generated'|'uploaded';projectName:string;machineDepartment?:string;onUse?:(path:string,name:string)=>void;referenceSessionId?:string;onQualityChange?:(state:QualityState)=>void;qualityFocus?:QualityFocus}) {
+export function WorkbookViewer({path,sessionId,source,projectName,machineDepartment,onUse,referenceSessionId,onQualityChange,qualityFocus,beforeCoverage}:{path?:string;sessionId?:string;source:'generated'|'uploaded';projectName:string;machineDepartment?:string;onUse?:(path:string,name:string)=>void;referenceSessionId?:string;onQualityChange?:(state:QualityState)=>void;qualityFocus?:QualityFocus;beforeCoverage?:ReactNode}) {
   const [sheets,setSheets]=useState<Sheet[]>([]);
   const [active,setActive]=useState(0);
   const [workbook,setWorkbook]=useState('');
@@ -49,12 +67,12 @@ export function WorkbookViewer({path,sessionId,source,projectName,machineDepartm
   const [modelsBusy,setModelsBusy]=useState(false);
   const [modelsError,setModelsError]=useState('');
   const [coverageGroup,setCoverageGroup]=useState('');
-  const [coverageModule,setCoverageModule]=useState('');
   const [coverageStatus,setCoverageStatus]=useState('all');
   const [coverageSearch,setCoverageSearch]=useState('');
   const [coverageExpanded,setCoverageExpanded]=useState(false);
   const [coverageSize,setCoverageSize]=useState<{width?:number;height?:number}>({});
-  const coveragePanel=useRef<HTMLElement>(null);
+  const [columnWidths,setColumnWidths]=useState<Record<string,number>>({});
+  const coveragePanel=useRef<HTMLDetailsElement>(null);
   const resizeOrigin=useRef<{x:number;y:number;width:number;height:number}|null>(null);
   const qualityReference=referenceSessionId||(source==='generated'?sessionId:undefined);
   const quality=useMetadataQuality({workbookPath:workbook,sheets,source,referenceSessionId:qualityReference,modelId,machineDepartment});
@@ -102,7 +120,7 @@ export function WorkbookViewer({path,sessionId,source,projectName,machineDepartm
     if(qualityFocus.stage==='bytes'){setDuplicateFilter('all');setOffsetFilter(quality.report?.stages.find(stage=>stage.id==='bytes')?.issues.length?'issues':'all');const main=sheets.findIndex(sheet=>normalizedHeader(sheet.name)!=='sheet2');if(main>=0)setActive(main)}
     if(qualityFocus.stage==='duplicates'){setOffsetFilter('all');setDuplicateFilter('duplicate');const main=sheets.findIndex(sheet=>normalizedHeader(sheet.name)!=='sheet2');if(main>=0)setActive(main)}
     if(qualityFocus.stage==='sheet2'){const index=sheets.findIndex(sheet=>normalizedHeader(sheet.name)==='sheet2');if(index>=0)setActive(index)}
-    if(qualityFocus.stage==='dataModel')setCoverageOpen(true);
+    if(qualityFocus.stage==='dataModel'){setCoverageOpen(true);coveragePanel.current?.scrollIntoView({block:'start',behavior:'smooth'});return;}
     document.getElementById(`metadata-workbook-${source}`)?.scrollIntoView({block:'start',behavior:'smooth'});
   },[qualityFocus]);
 
@@ -140,6 +158,17 @@ export function WorkbookViewer({path,sessionId,source,projectName,machineDepartm
 
   const sheet=sheets[active];
   const offsetByRow=useMemo(()=>new Map((quality.report?.offsetRows||[]).map(row=>[`${row.sheet}:${row.row}`,row])),[quality.report]);
+  const offsetFindingTagCodes=useMemo(()=>{
+    if(!sheet)return [];
+    const codes=new Set<string>();
+    for(const row of quality.report?.offsetRows||[]){
+      if(row.sheet!==sheet.name||row.status==='PASS')continue;
+      for(const issue of row.issues||[]){
+        if(issue.tagCode!=null&&issue.tagCode!=='')codes.add(String(issue.tagCode));
+      }
+    }
+    return [...codes].sort((a,b)=>Number(a)-Number(b));
+  },[quality.report,sheet]);
   const duplicateInfo=useMemo(()=>{
     const rows=new Set<number>();
     if(!sheet)return {rows,groupHeader:'',parameterHeader:''};
@@ -175,38 +204,41 @@ export function WorkbookViewer({path,sessionId,source,projectName,machineDepartm
     return true;
   })||[],[sheet,groupFilter,duplicateFilter,duplicateInfo,offsetFilter,offsetByRow]);
 
-  const model=models.find(model=>model.id===modelId);
-  const coverage=useMemo(()=>{
-    if(!model)return {rows:[] as CoverageRow[],excluded:0};
-    const generated=sheets.flatMap(candidate=>{
-      if(normalizedHeader(candidate.name)==='sheet2')return [];
-      const groupHeader=candidate.headers.find(h=>groupHeaders.has(normalizedHeader(h)))||'';
-      const parameterHeader=candidate.headers.find(h=>parameterHeaders.has(normalizedHeader(h)))||'';
-      if(!groupHeader||!parameterHeader)return [];
-      return candidate.rows.map(row=>({group:normalizeGroup(row[groupHeader]),name:String(row[parameterHeader]??'').trim(),sheet:candidate.name})).filter(row=>row.group&&row.name);
-    });
-    const output:CoverageRow[]=[];let excluded=0;
-    for(const parameter of model.parameters||[]){
-      const groups=(Array.isArray(parameter.groupCodes)?parameter.groupCodes:[]).map(normalizeGroup).filter(Boolean);
-      if(parameter.kind==='server'||parameter.kind==='formula'||!groups.length){excluded++;continue}
-      const aliases=namesFor(parameter);
-      const compact=parameter.ignoreNameSeparators===true;
-      const normalizedNames=new Set(aliases.map(name=>normalizeParameter(name,compact)));
-      for(const group of groups){
-        const found=generated.filter(item=>item.group===group&&normalizedNames.has(normalizeParameter(item.name,compact)));
-        output.push({key:`${parameter.sheet||parameter.source||'module'}:${group}:${parameter.name||parameter.tagName}:${output.length}`,name:parameter.name||parameter.tagName||parameter.canonicalName||'',dataType:parameter.dataType||'',group,module:parameter.sheet||parameter.source||'Unspecified module',status:found.length?'Available':'Missing',generated:found.map(item=>`${item.name} (${item.sheet})`).join(', ')||'—',required:parameter.required!==false});
+  const generatedParameters=useMemo<GeneratedParameter[]>(()=>sheets.flatMap(candidate=>{
+    if(normalizedHeader(candidate.name)==='sheet2')return [];
+    const groupHeader=candidate.headers.find(h=>groupHeaders.has(normalizedHeader(h)))||'';
+    const parameterHeader=candidate.headers.find(h=>parameterHeaders.has(normalizedHeader(h)))||'';
+    if(!groupHeader||!parameterHeader)return [];
+    return candidate.rows.map(row=>({group:normalizeGroup(row[groupHeader]),name:String(row[parameterHeader]??'').trim(),sheet:candidate.name})).filter(row=>row.group&&row.name);
+  }),[sheets]);
+  const services=useMemo(()=>[...new Set(models.map(item=>item.service))].sort(),[models]);
+  const mergedCoverage=useMemo(()=>{
+    const merged=new Map<string,MergedCoverageRow>();
+    for(const item of models){
+      for(const row of computeCoverage(item,generatedParameters).rows){
+        const key=`${row.group}\u0000${normalizeParameter(row.name,false)}`;
+        const existing=merged.get(key)||{key,name:row.name,group:row.group,dataType:row.dataType,statuses:{},modules:{}};
+        if(!existing.dataType&&row.dataType)existing.dataType=row.dataType;
+        existing.statuses[item.service]=row.status;
+        existing.modules[item.service]=row.module;
+        merged.set(key,existing);
       }
     }
-    return {rows:output,excluded};
-  },[model,sheets]);
-  const coverageModules=useMemo(()=>[...new Set(coverage.rows.map(row=>row.module))].sort(),[coverage.rows]);
-  const coverageGroups=useMemo(()=>[...new Set(coverage.rows.map(row=>row.group))].sort((a,b)=>Number(a)-Number(b)),[coverage.rows]);
+    return [...merged.values()].sort((a,b)=>Number(a.group)-Number(b.group)||a.name.localeCompare(b.name));
+  },[models,generatedParameters]);
+  const coverageGroups=useMemo(()=>[...new Set(mergedCoverage.map(row=>row.group))].sort((a,b)=>Number(a)-Number(b)),[mergedCoverage]);
   const visibleCoverage=useMemo(()=>{
     const search=coverageSearch.trim().toLowerCase();
-    return coverage.rows.filter(row=>(!coverageGroup||row.group===coverageGroup)&&(!coverageModule||row.module===coverageModule)&&(coverageStatus==='all'||row.status===coverageStatus)&&(!search||`${row.name} ${row.generated} ${row.dataType} ${row.module} ${row.group}`.toLowerCase().includes(search)));
-  },[coverage.rows,coverageGroup,coverageModule,coverageStatus,coverageSearch]);
-  const availableCount=coverage.rows.filter(row=>row.status==='Available').length;
-  const missingCount=coverage.rows.filter(row=>row.status==='Missing').length;
+    return mergedCoverage.filter(row=>{
+      if(coverageGroup&&row.group!==coverageGroup)return false;
+      const statuses=Object.values(row.statuses);
+      if(coverageStatus==='missing'&&!statuses.includes('Missing'))return false;
+      if(coverageStatus==='available'&&statuses.includes('Missing'))return false;
+      return !search||`${row.name} ${row.group} ${row.dataType}`.toLowerCase().includes(search);
+    });
+  },[mergedCoverage,coverageGroup,coverageStatus,coverageSearch]);
+  const fullyAvailableCount=mergedCoverage.filter(row=>!Object.values(row.statuses).includes('Missing')).length;
+  const missingSomewhereCount=mergedCoverage.length-fullyAvailableCount;
   const resizeCoverage=(width:number,height:number)=>{
     const panel=coveragePanel.current;if(!panel)return;
     const parent=panel.parentElement;
@@ -231,42 +263,69 @@ export function WorkbookViewer({path,sessionId,source,projectName,machineDepartm
     resizeCoverage(bounds.width+(event.key==='ArrowRight'?20:event.key==='ArrowLeft'?-20:0),bounds.height+(event.key==='ArrowDown'?20:event.key==='ArrowUp'?-20:0));
   };
 
+  const columnResizeOrigin=useRef<{header:string;x:number;width:number}|null>(null);
+  const startColumnResize=(event:PointerEvent<HTMLButtonElement>,header:string)=>{
+    event.preventDefault();event.stopPropagation();
+    const width=event.currentTarget.closest('th')?.getBoundingClientRect().width||120;
+    columnResizeOrigin.current={header,x:event.clientX,width};
+    event.currentTarget.setPointerCapture(event.pointerId);
+  };
+  const moveColumnResize=(event:PointerEvent<HTMLButtonElement>)=>{
+    const origin=columnResizeOrigin.current;if(!origin)return;
+    setColumnWidths(current=>({...current,[origin.header]:Math.max(60,origin.width+event.clientX-origin.x)}));
+  };
+  const endColumnResize=()=>{columnResizeOrigin.current=null};
+  const keyboardColumnResize=(event:KeyboardEvent<HTMLButtonElement>,header:string)=>{
+    if(!['ArrowLeft','ArrowRight'].includes(event.key))return;
+    event.preventDefault();const current=event.currentTarget.closest('th')?.getBoundingClientRect().width||120;
+    setColumnWidths(widths=>({...widths,[header]:Math.max(60,(widths[header]??current)+(event.key==='ArrowRight'?20:-20))}));
+  };
+
   return <section id={`metadata-workbook-${source}`} className="card workbookViewer">
     <MissingSheet2Dialog message={referenceError} onClose={()=>setReferenceError('')} onReview={()=>{setReferenceError('');const index=sheets.findIndex(sheet=>normalizedHeader(sheet.name)==='sheet2');if(index>=0)setActive(index);setEdit(true);}}/>
-    <div className="panelHead"><div><h2>{source==='generated'?'MetaWorks · Generated':'MetaWorks · Uploaded / selected'}</h2><p>{sheet?.rows.length||0} rows · {sheets.length} worksheets{dirty?' · Unsaved edits':''}</p></div>
+    <div className={beforeCoverage?'metadataSplitRow':undefined}>
+    {beforeCoverage&&<div className="metadataSplitCol">{beforeCoverage}</div>}
+    <details ref={coveragePanel} className={`metadataCoverage${coverageExpanded?' isExpanded':''}${beforeCoverage?' metadataSplitCol':''}`} open={coverageOpen} onToggle={e=>setCoverageOpen((e.target as HTMLDetailsElement).open)} style={{width:coverageSize.width||'100%',height:coverageExpanded?'auto':coverageOpen?coverageSize.height||'min(720px,85vh)':undefined}} aria-label="Data Model validation">
+      <summary>Data Model validation{missingSomewhereCount?` · ${missingSomewhereCount} to review`:''} · {machineDepartment||'Machine / department not set'}</summary>
+      <div className="metadataCoverageHead"><div><h3>Data Model parameter coverage</h3><p>Every parameter required by {services.join(' + ')||'the fixed Data Models'} for {machineDepartment||'this machine'}, checked against the {source} metadata in one place.</p></div>
+        <div className="metadataCoverageActions"><button className="btn" onClick={()=>{setCoverageExpanded(true);setCoverageSize({})}}><Expand size={14}/>Expand all</button><button className="btn" disabled={!coverageExpanded} onClick={()=>setCoverageExpanded(false)}><Minimize2 size={14}/>Collapse</button></div>
+      </div>
+      {modelsBusy&&<p role="status">Loading Data Models…</p>}{modelsError&&<p role="status">{modelsError}</p>}
+      {models.length>0&&<>
+        <div className="metadataCoverageStats"><div><b>{mergedCoverage.length}</b><span>Parameters checked</span></div><div><b>{fullyAvailableCount}</b><span>Available in every Data Model that needs them</span></div><div><b>{missingSomewhereCount}</b><span>Missing in at least one Data Model</span></div></div>
+        <div className="metadataCoverageFilters">
+          <label>Group Code<select className="textInput" value={coverageGroup} onChange={e=>setCoverageGroup(e.target.value)}><option value="">All Group Codes</option>{coverageGroups.map(group=><option key={group} value={group}>GC {group}</option>)}</select></label>
+          <label>Status<select className="textInput" value={coverageStatus} onChange={e=>setCoverageStatus(e.target.value)}><option value="all">Available and missing</option><option value="available">Fully available</option><option value="missing">Missing somewhere</option></select></label>
+          <label>Find parameter<input className="textInput" value={coverageSearch} onChange={e=>setCoverageSearch(e.target.value)} placeholder="Name, group code or type"/></label>
+        </div>
+        <div className="tableWrap workbookScroll"><table className="table"><thead><tr><th>Group Code</th><th>Parameter</th><th>Data type</th>{services.map(service=><th key={service}>{service}</th>)}</tr></thead><tbody>
+          {visibleCoverage.map(row=><tr key={row.key}><td>GC {row.group}</td><td>{row.name}</td><td>{row.dataType||'—'}</td>{services.map(service=><td key={service}>{row.statuses[service]?<span className={`metadataCoverageStatus ${row.statuses[service].toLowerCase()}`} title={row.modules[service]?`Collection: ${row.modules[service]}`:undefined}>{row.statuses[service]}</span>:<span className="muted">—</span>}</td>)}</tr>)}
+          {!visibleCoverage.length&&<tr><td colSpan={3+services.length}>No Data Model parameters match these filters.</td></tr>}
+        </tbody></table></div>
+        <p className="metadataCoverageNote">Name matching is case-insensitive and follows each Data Model parameter’s separator rule. Server-generated and formula fields are excluded from coverage. “—” means that service’s Data Model has no requirement for this parameter at this Group Code.</p>
+      </>}
+      <button type="button" className="metadataCoverageResizeHandle" title="Drag to resize, or use arrow keys" aria-label="Resize Data Model panel" onPointerDown={startResize} onPointerMove={moveResize} onPointerUp={()=>{resizeOrigin.current=null}} onPointerCancel={()=>{resizeOrigin.current=null}} onLostPointerCapture={()=>{resizeOrigin.current=null}} onKeyDown={keyboardResize}><MoveDiagonal2 size={18}/></button>
+    </details>
+    </div>
+    <div className="panelHead workbookPanelHead"><div><h2>{source==='generated'?'MetaWorks · Generated':'MetaWorks · Uploaded / selected'}</h2><p>{sheet?.rows.length||0} rows · {sheets.length} worksheets{dirty?' · Unsaved edits':''}</p></div>
+      <div className="metadataWorkbookFilters">
+        <label>Group Code<select className="textInput" value={groupFilter} onChange={e=>setGroupFilter(e.target.value)}><option value="">All Group Codes</option>{groupOptions.map(group=><option key={group} value={group}>GC {group}</option>)}</select></label>
+        <label>Duplicate status<select className="textInput" value={duplicateFilter} onChange={e=>setDuplicateFilter(e.target.value as 'all'|'duplicate'|'unique')}><option value="all">All parameters</option><option value="duplicate">Duplicates only</option><option value="unique">Non-duplicates only</option></select></label>
+        <label>Offset verification<select className="textInput" value={offsetFilter} disabled={normalizedHeader(sheet?.name||'')==='sheet2'} onChange={e=>setOffsetFilter(e.target.value)}><option value="all">All offsets</option><option value="issues">Findings only</option><option value="FAIL">Failed</option><option value="REVIEW">Needs review</option><option value="PASS">Workbook OK</option></select></label>
+      </div>
       <div className="actions"><button className="btn" disabled={busy||!sheet} onClick={()=>{if(!renameOpen.current)setEdit(!edit)}}>{edit?'Finish editing':'Edit'}</button><button className="btn" disabled={busy||!dirty} onClick={()=>save()}>Save copy</button><button className="btn primary" disabled={busy||!sheet} onClick={()=>save(true)}>Export XLSX</button>{download&&<a className="btn" href={download}>Download saved copy</a>}{onUse&&workbook&&<button className="btn" disabled={dirty||busy} onClick={()=>onUse(workbook,workbook.split(/[\\/]/).pop()||'Metadata')}>Use for validation</button>}</div></div>
+    <div className="metadataWorkbookFilterStatus">
+      <span className="metadataStatusLegend"><i className="metadataStatusDot fail"/>Failed<i className="metadataStatusDot review"/>Needs review<i className="metadataStatusDot duplicate"/>Duplicate</span>
+      <span>{visibleRows.length} of {sheet?.rows.length||0} rows</span>
+    </div>
     <p role="status">{message}</p>
     {edit&&<label className="metadataMasterOffer"><input type="checkbox" checked={offerMasterMapping} onChange={event=>setOfferMasterMapping(event.target.checked)}/> Offer to save parameter renames to master</label>}
     <div className="featureTabs">{sheets.map((s,i)=><button className={'chip '+(active===i?'active':'')} key={s.name} onClick={()=>setActive(i)}>{s.name}</button>)}</div>
-    <div className="metadataCoverageToggle"><label><input type="checkbox" checked={coverageOpen} onChange={e=>setCoverageOpen(e.target.checked)}/> Compare with Data Model</label><div className="metadataCoverageActions"><button className="btn" disabled={!sheet} onClick={()=>{setCoverageOpen(true);setCoverageExpanded(true);setCoverageSize({})}}><Expand size={14}/>Expand all</button><button className="btn" disabled={!coverageOpen} onClick={()=>{setCoverageOpen(false);setCoverageExpanded(false)}}><Minimize2 size={14}/>Collapse</button><span>{machineDepartment||'Machine / department not set'}</span></div></div>
-    {coverageOpen&&<section ref={coveragePanel} className={`metadataCoverage${coverageExpanded?' isExpanded':''}`} style={{width:coverageSize.width||'100%',height:coverageExpanded?'auto':coverageSize.height||'min(720px,85vh)'}} aria-label="Data Model coverage">
-      <div className="metadataCoverageHead"><div><h3>Data Model parameter coverage</h3><p>Compare parameters within each Group Code, grouped by Data Model module.</p></div>
-        <label>Data Model<select className="textInput" value={modelId} disabled={modelsBusy||!models.length} onChange={e=>{setModelId(e.target.value);setCoverageGroup('');setCoverageModule('');setCoverageStatus('all');setCoverageSearch('')}}>{models.map(item=><option key={item.id} value={item.id}>{item.service}{item.serviceName?` · ${item.serviceName}`:''}</option>)}</select></label>
-      </div>
-      {modelsBusy&&<p role="status">Loading Data Models…</p>}{modelsError&&<p role="status">{modelsError}</p>}
-      {model&&<>
-        <div className="metadataCoverageStats"><div><b>{availableCount}</b><span>Available in {source} metadata</span></div><div><b>{missingCount}</b><span>Missing from {source} metadata</span></div><div><b>{coverage.excluded}</b><span>Host-generated / formula / ungrouped</span></div></div>
-        <div className="metadataCoverageFilters">
-          <label>Group Code<select className="textInput" value={coverageGroup} onChange={e=>setCoverageGroup(e.target.value)}><option value="">All Group Codes</option>{coverageGroups.map(group=><option key={group} value={group}>GC {group}</option>)}</select></label>
-          <label>Module<select className="textInput" value={coverageModule} onChange={e=>setCoverageModule(e.target.value)}><option value="">All modules</option>{coverageModules.map(module=><option key={module} value={module}>{module}</option>)}</select></label>
-          <label>Status<select className="textInput" value={coverageStatus} onChange={e=>setCoverageStatus(e.target.value)}><option value="all">Available and missing</option><option value="Available">Available</option><option value="Missing">Missing</option></select></label>
-          <label>Find parameter<input className="textInput" value={coverageSearch} onChange={e=>setCoverageSearch(e.target.value)} placeholder="Name, type or module"/></label>
-        </div>
-        <div className="tableWrap workbookScroll"><table className="table"><thead><tr><th>Group Code</th><th>Module</th><th>Data Model parameter</th><th>Data type</th><th>Status</th><th>{source==='generated'?'Generated':'Uploaded'} parameter</th></tr></thead><tbody>{visibleCoverage.map(row=><tr key={row.key}><td>GC {row.group}</td><td>{row.module}</td><td>{row.name}{row.required?'':' (optional)'}</td><td>{row.dataType||'—'}</td><td><span className={`metadataCoverageStatus ${row.status.toLowerCase()}`}>{row.status}</span></td><td>{row.generated}</td></tr>)}{!visibleCoverage.length&&<tr><td colSpan={6}>No Data Model parameters match these filters.</td></tr>}</tbody></table></div>
-        <p className="metadataCoverageNote">Name matching is case-insensitive and follows each Data Model parameter’s separator rule. Server-generated and formula fields are excluded from PLC coverage.</p>
-      </>}
-      <button type="button" className="metadataCoverageResizeHandle" title="Drag to resize, or use arrow keys" aria-label="Resize Data Model panel" onPointerDown={startResize} onPointerMove={moveResize} onPointerUp={()=>{resizeOrigin.current=null}} onPointerCancel={()=>{resizeOrigin.current=null}} onLostPointerCapture={()=>{resizeOrigin.current=null}} onKeyDown={keyboardResize}><MoveDiagonal2 size={18}/></button>
-    </section>}
+    {offsetFindingTagCodes.length>0&&<div className="metadataOffsetFindingNotice">Findings on TAG_CODE {offsetFindingTagCodes.join(', ')}. Hover a highlighted OFFSET cell below for expected and actual values.</div>}
     {duplicateInfo.rows.size>0&&<div className="metadataDuplicateNotice">Purple rows are duplicate Parameters inside the same Group Code. {duplicateInfo.rows.size} rows are affected on this worksheet.</div>}
-    <div className="metadataWorkbookFilters">
-      <label>Group Code<select className="textInput" value={groupFilter} onChange={e=>setGroupFilter(e.target.value)}><option value="">All Group Codes</option>{groupOptions.map(group=><option key={group} value={group}>GC {group}</option>)}</select></label>
-      <label>Duplicate status<select className="textInput" value={duplicateFilter} onChange={e=>setDuplicateFilter(e.target.value as 'all'|'duplicate'|'unique')}><option value="all">All parameters</option><option value="duplicate">Duplicates only</option><option value="unique">Non-duplicates only</option></select></label>
-      <label>Offset verification<select className="textInput" value={offsetFilter} disabled={normalizedHeader(sheet?.name||'')==='sheet2'} onChange={e=>setOffsetFilter(e.target.value)}><option value="all">All offsets</option><option value="issues">Findings only</option><option value="FAIL">Failed</option><option value="REVIEW">Needs review</option><option value="PASS">Workbook OK</option></select></label>
-      <span>{visibleRows.length} of {sheet?.rows.length||0} rows</span>
-    </div>
     {quality.error&&<p className="failText" role="alert">{quality.error}</p>}
     {quality.report&&<p className="metadataQualityNote" role="status">{quality.loading?'Checking current workbook…':quality.report.stages.find(stage=>stage.id===qualityNotice)?.detail} Offset findings highlight existing cells in OFFSET_FROM_THE_START_OF_THE_GROUP_IN_BYTES; hover a highlighted cell for expected and actual values.</p>}
-    <div className="tableWrap workbookScroll"><table className="table"><thead><tr>{sheet?.headers.map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{visibleRows.map(({row,index})=>{const duplicate=duplicateInfo.rows.has(index);const offsetQuality=offsetByRow.get(`${sheet?.name}:${index+2}`);const finding=offsetQuality&&offsetQuality.status!=='PASS';return <tr key={index} className={`${duplicate?'metadataDuplicateRow ':''}${finding?'metadataOffsetIssueRow':''}`} title={[duplicate?`Duplicate Parameter inside Group Code ${row[duplicateInfo.groupHeader]}`:'',qualityDescription(offsetQuality)].filter(Boolean).join(' ')}>{(sheet?.headers||[]).map((h,column)=><td key={h} className={finding&&offsetHeaders.has(normalizedHeader(h))?`metadataOffset${offsetQuality.status==='FAIL'?'Fail':'Review'}Cell`:undefined} title={offsetHeaders.has(normalizedHeader(h))?qualityDescription(offsetQuality):undefined}>{duplicate&&column===0&&<span className="metadataDuplicateBadge">Duplicate in GC {String(row[duplicateInfo.groupHeader]??'')}</span>}{edit?<input aria-label={`${h}, row ${index+2}`} className="metadataEditInput" value={row[h]??''} onFocus={e=>beginCellEdit(index,h,e.target.value)} onBlur={e=>finishCellEdit(index,h,e.target.value)} onChange={e=>update(index,h,e.target.value)}/>:String(row[h]??'')}</td>)}</tr>})}{!visibleRows.length&&<tr><td colSpan={sheet?.headers.length||1}>No rows match these filters.</td></tr>}</tbody></table></div>
+    <div className="tableWrap workbookScroll"><table className="table workbookResizableTable"><colgroup>{sheet?.headers.map(h=><col key={h} style={columnWidths[h]?{width:columnWidths[h]}:undefined}/>)}</colgroup><thead><tr>{sheet?.headers.map(h=><th key={h}><span>{h}</span><button type="button" className="columnResizeHandle" title="Drag to resize this column, or use arrow keys" aria-label={`Resize ${h} column`} onPointerDown={e=>startColumnResize(e,h)} onPointerMove={moveColumnResize} onPointerUp={endColumnResize} onPointerCancel={endColumnResize} onLostPointerCapture={endColumnResize} onKeyDown={e=>keyboardColumnResize(e,h)}/></th>)}</tr></thead><tbody>{visibleRows.map(({row,index})=>{const duplicate=duplicateInfo.rows.has(index);const offsetQuality=offsetByRow.get(`${sheet?.name}:${index+2}`);const finding=offsetQuality&&offsetQuality.status!=='PASS';return <tr key={index} className={`${duplicate?'metadataDuplicateRow ':''}${finding?'metadataOffsetIssueRow':''}`} title={[duplicate?`Duplicate Parameter inside Group Code ${row[duplicateInfo.groupHeader]}`:'',qualityDescription(offsetQuality)].filter(Boolean).join(' ')}>{(sheet?.headers||[]).map((h,column)=><td key={h} className={finding&&offsetHeaders.has(normalizedHeader(h))?`metadataOffset${offsetQuality.status==='FAIL'?'Fail':'Review'}Cell`:undefined} title={offsetHeaders.has(normalizedHeader(h))?qualityDescription(offsetQuality):undefined}>{duplicate&&column===0&&<span className="metadataDuplicateBadge">Duplicate in GC {String(row[duplicateInfo.groupHeader]??'')}</span>}{edit?<input aria-label={`${h}, row ${index+2}`} className="metadataEditInput" value={row[h]??''} onFocus={e=>beginCellEdit(index,h,e.target.value)} onBlur={e=>finishCellEdit(index,h,e.target.value)} onChange={e=>update(index,h,e.target.value)}/>:String(row[h]??'')}</td>)}</tr>})}{!visibleRows.length&&<tr><td colSpan={sheet?.headers.length||1}>No rows match these filters.</td></tr>}</tbody></table></div>
     {rename&&<MetadataRenameDialog rename={rename} onClose={closeRename} onSaved={acceptRename}/>}
   </section>;
 }

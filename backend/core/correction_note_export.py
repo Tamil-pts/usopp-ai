@@ -246,7 +246,7 @@ def _screen_description_html(screen_name: str, status: str, notes_list: list[dic
     return escape(f'Modified {screen_name}')
 
 
-def export_correction_note_pdf(result: dict, path: Path, logo: Path, meta: dict | None = None):
+def export_correction_note_pdf(result: dict, path: Path, logo: Path | None, meta: dict | None = None):
     """Render a Portrait A4 Software Correction Note PDF matching SOP_MEC_CL_015."""
     from PIL import Image as PillowImage
     from reportlab.lib import colors
@@ -308,7 +308,7 @@ def export_correction_note_pdf(result: dict, path: Path, logo: Path, meta: dict 
             self.setFont('Helvetica', 9.5)
             self.drawString(16 * mm, height - 28 * mm, f"Check List No : {info['checklistNo']}")
 
-            if logo.exists():
+            if logo and logo.exists():
                 self.drawImage(
                     str(logo),
                     width - 42 * mm,
@@ -646,7 +646,7 @@ def _shade_docx_cell(cell, hex_color: str):
     cell._tc.get_or_add_tcPr().append(shading)
 
 
-def export_correction_note_docx(result: dict, path: Path, logo: Path, meta: dict | None = None):
+def export_correction_note_docx(result: dict, path: Path, logo: Path | None, meta: dict | None = None):
     """Render a Word (.docx) Software Correction Note matching SOP_MEC_CL_015."""
     from docx import Document
     from docx.shared import Inches, Pt, RGBColor
@@ -672,7 +672,7 @@ def export_correction_note_docx(result: dict, path: Path, logo: Path, meta: dict
     r_chk = hp0.add_run(f"Check List No : {info['checklistNo']}")
     r_chk.font.size = Pt(9)
     r_chk.font.color.rgb = RGBColor(0x1D, 0x4E, 0xD8)
-    if logo.exists():
+    if logo and logo.exists():
         hp1 = htable.cell(0, 1).paragraphs[0]
         hp1.alignment = 2
         hp1.add_run().add_picture(str(logo), width=Inches(0.8))
@@ -853,7 +853,7 @@ def _line_diff_entries(base_text: str, new_text: str) -> tuple[list[dict], list[
     return before_entries[:60], after_entries[:60], counts
 
 
-def export_pdf_project_correction_note(user: dict, key: str, fmt: str, meta: dict | None, path: Path, logo: Path):
+def export_pdf_project_correction_note(user: dict, key: str, fmt: str, meta: dict | None, path: Path, logo: Path | None):
     """Export Software Correction Note (PDF or DOCX) from a PLC PDF Block/Network comparison."""
     from backend.core import document_comparison as core
     from backend.core import document_pdf_comparison as pdf
@@ -911,7 +911,7 @@ def export_pdf_project_correction_note(user: dict, key: str, fmt: str, meta: dic
             hp0.add_run(f"Version : {merged_meta['version']}\n").font.size = Pt(9)
             rc = hp0.add_run(f"Check List No : {merged_meta['checklistNo']}")
             rc.font.size = Pt(9); rc.font.color.rgb = RGBColor(0x1D, 0x4E, 0xD8)
-            if logo.exists():
+            if logo and logo.exists():
                 hp1 = hdr.cell(0, 1).paragraphs[0]; hp1.alignment = 2
                 hp1.add_run().add_picture(str(logo), width=Inches(0.8))
 
@@ -990,7 +990,7 @@ def export_pdf_project_correction_note(user: dict, key: str, fmt: str, meta: dic
                 self.setFont('Helvetica', 9); self.drawString(16 * mm, h - 22 * mm, f"Version : {merged_meta['version']}")
                 self.setFillColor(colors.HexColor(blue_hex)); self.setFont('Helvetica', 9.5)
                 self.drawString(16 * mm, h - 28 * mm, f"Check List No : {merged_meta['checklistNo']}")
-                if logo.exists():
+                if logo and logo.exists():
                     self.drawImage(str(logo), w - 42 * mm, h - 27 * mm, width=26 * mm, height=13 * mm, preserveAspectRatio=True, anchor='ne', mask='auto')
                 self.setFillColor(colors.HexColor(dark_hex)); self.setFont('Helvetica', 8.5)
                 self.drawRightString(w - 16 * mm, 12 * mm, f'Page {self._pageNumber} of {total}')

@@ -34,6 +34,13 @@ LADDER_EXTS   = {'.ld'}
 SCREEN_EXTS   = {'.page', '.pages', '.layer', '.txtgrp', '.algrp', '.tpr', '.dso'}
 HARDWARE_EXTS = {'.hwl', '.iom', '.sw', '.per', '.osl'}
 SKIP_DIRS = IGNORED_PROJECT_DIRS
+
+# .fninfo (HMI font metrics) is stamped with the Automation Studio version that
+# last saved it; that stamp changes whenever anyone opens the project in a
+# different AS release and is not a real font change.
+_FNINFO_NOISE_RE = re.compile(r'^\s*<\?(?:xml\s+version=.*|AutomationStudio\s+Version=.*)\?>\s*$', re.I)
+def strip_fninfo_noise(text: str) -> str:
+    return '\n'.join(line for line in text.splitlines() if not _FNINFO_NOISE_RE.match(line)).strip()
 SKIP_EXTS     = {
     '.pkg', '.prg',
     '.bmp', '.png', '.jpg', '.jpeg', '.gif', '.ico',
@@ -1231,7 +1238,10 @@ def compare_projects(base_root: Path, new_root: Path, base_hmi: str = '', new_hm
             base_text = decode_project_text(base_path, bdata)
             new_text  = decode_project_text(new_path, ndata)
             logic_diff = source_diff(base_text,new_text) if cat=='logic' else None
-            status = 'unchanged' if bdata == ndata or logic_diff is not None and not logic_diff['hunks'] else 'modified'
+            if Path(rel).suffix.casefold() == '.fninfo':
+                base_text = strip_fninfo_noise(base_text)
+                new_text = strip_fninfo_noise(new_text)
+            status = 'unchanged' if bdata == ndata or (Path(rel).suffix.casefold() == '.fninfo' and base_text == new_text) or logic_diff is not None and not logic_diff['hunks'] else 'modified'
         elif in_new:
             status = 'added'
             new_text = decode_project_text(new_path, file_bytes(new_path))

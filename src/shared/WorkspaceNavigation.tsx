@@ -4,14 +4,14 @@ import {routeEvent,routeParams} from './navigation';
 import {useEffect,useLayoutEffect,useRef,useState,type ReactNode} from 'react';
 import {createPortal} from 'react-dom';
 import './workspace-subnav.css';
-import {LayoutDashboard,ShieldCheck,GitCompare,BookOpen,MessageSquare,Settings,Activity,HelpCircle,FilePenLine,Cpu,ChevronRight, BrainCircuit, Bot, CircuitBoard,FolderOpen,ClipboardCheck,Clock,ListTodo,Users,FileText,CalendarDays,History} from 'lucide-react';
+import {LayoutDashboard,ShieldCheck,GitCompare,BookOpen,MessageSquare,Settings,Activity,HelpCircle,FilePenLine,Cpu,ChevronRight, BrainCircuit, Bot, CircuitBoard,FolderOpen,ClipboardCheck,Clock,ListTodo,Users,FileText,CalendarDays,History,Wrench} from 'lucide-react';
 import {useAccount} from '../features/account/AuthProvider';
 import {FEATURES} from './features';
 import {PAGE_MODULES,visibleModules,type WorkspaceModule} from './workspaceModules';
 import usoppLogo from '../usopp_logo.png';
 
 export type WorkspacePage='home'|'validation'|'compare'|'circuit'|'edesign'|'rules'|'chatbot'|'settings'|'plc'|'help'|'electrical';
-export type AssistTab='chat'|'configure'|'learning'|'documents'|'presentations'|'pdf'|'agent'|'training';
+export type AssistTab='chat'|'configure'|'learning'|'documents'|'presentations'|'pdf'|'tools'|'agent'|'training';
 export const WORKSPACE_NAVIGATION=[
   {id:'home',label:'WorkHub',Icon:LayoutDashboard}, {id:'validation',label:FEATURES.validation.name,Icon:ShieldCheck},
   {id:'plc',label:FEATURES.plc.name,Icon:Activity}, {id:'rules',label:FEATURES.rules.name,Icon:BookOpen},
@@ -58,7 +58,7 @@ export function WorkspaceNavigation({page,onSelect,projectLink}:{page:WorkspaceP
 
       {group==='plc'&&<>{(can('bytemap')||can('datainspect'))&&<div className="workspaceSpinGroup"><button ref={spinTrigger} type="button" className="workspaceFlyoutEntry workspaceNestedToggle" aria-expanded={spin} aria-controls="spin-connect-submenu" onClick={()=>setSpin(v=>!v)} onKeyDown={event=>{if(event.key==='ArrowDown'){event.preventDefault();setSpin(true);setTimeout(()=>spinMenu.current?.querySelector<HTMLButtonElement>('button')?.focus(),0);}}}><Activity aria-hidden="true"/><span>Spin Connect Workspace</span><ChevronRight className={spin?'expanded':''} aria-hidden="true"/></button></div>}{can('matchview')&&entry('MatchView',GitCompare,()=>choose('compare'),page==='compare')}{can('logicscan')&&entry('LogicScan',BookOpen,()=>choose('rules'),page==='rules')}</>}
       {group==='design'&&<>{entry('MatchView',CircuitBoard,()=>choose('circuit'),page==='circuit')}{entry('Review',FilePenLine,()=>choose('edesign'),page==='edesign')}</>}
-      {group==='assist'&&<>{entry('Chat',MessageSquare,()=>choose('chatbot','chat'),assistTab==='chat')}{entry('Rule configuration',Bot,()=>choose('chatbot','configure'),assistTab==='configure')}{entry('KnowHub',BrainCircuit,()=>choose('chatbot','learning'),['learning','training','agent'].includes(assistTab))}{entry('Document Compare',FileText,()=>choose('chatbot','documents'),assistTab==='documents')}{entry('Presentation Studio',FileText,()=>choose('chatbot','presentations'),assistTab==='presentations')}{entry('PDF Studio',FilePenLine,()=>choose('chatbot','pdf'),assistTab==='pdf')}</>}
+      {group==='assist'&&<>{entry('Chat',MessageSquare,()=>choose('chatbot','chat'),assistTab==='chat')}{entry('Rule configuration',Bot,()=>choose('chatbot','configure'),assistTab==='configure')}{entry('KnowHub',BrainCircuit,()=>choose('chatbot','learning'),['learning','training','agent'].includes(assistTab))}{entry('Document Compare',FileText,()=>choose('chatbot','documents'),assistTab==='documents')}{entry('Presentation Studio',FileText,()=>choose('chatbot','presentations'),assistTab==='presentations')}{entry('PDF Studio',FilePenLine,()=>choose('chatbot','pdf'),assistTab==='pdf')}{entry('Engineering tools',Wrench,()=>choose('chatbot','tools'),assistTab==='tools')}</>}
       {group==='virtual'&&<>{can('virtual_plc')&&<a className="workspaceFlyoutEntry virtualPlcNav" href="/virtual-plc/" aria-label="Open Virtual PLC workspace"><Cpu aria-hidden="true"/><span>PLC</span></a>}{can('edesign')&&entry('Electrical',CircuitBoard,()=>choose('electrical'),page==='electrical')}</>}
     </div>{showProject&&<div className="workspaceSubnavProject">{projectLink}</div>}</nav>
     {spin&&group==='plc'&&createPortal(<div ref={spinMenu} id="spin-connect-submenu" className="workspaceSpinMenu" style={spinPosition} role="group" aria-label="Spin Connect tools">{can('bytemap')&&entry('ByteMap',ShieldCheck,()=>choose('validation'),page==='validation')}{can('datainspect')&&entry('DataInspect',Activity,()=>choose('plc'),page==='plc')}</div>,document.body)}</>;

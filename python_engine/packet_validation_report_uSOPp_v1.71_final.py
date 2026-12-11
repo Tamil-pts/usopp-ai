@@ -24,12 +24,12 @@ from openpyxl import Workbook, load_workbook
 try:
     from python_engine.workbook_bounds import value_rows
     from python_engine.metadata_cells import metadata_numeric_value, normalize_metadata_workbook
-    from python_engine.metadata_names import metadata_display_name, resolve_name_collisions
+    from python_engine.metadata_names import metadata_display_name, resolve_name_collisions, suffix_contiguous_array_names
     from python_engine.unit_rules import load_unit_rules, resolve_unit
 except ModuleNotFoundError:
     from workbook_bounds import value_rows
     from metadata_cells import metadata_numeric_value, normalize_metadata_workbook
-    from metadata_names import metadata_display_name, resolve_name_collisions
+    from metadata_names import metadata_display_name, resolve_name_collisions, suffix_contiguous_array_names
     from unit_rules import load_unit_rules, resolve_unit
 try:
     import xlrd
@@ -523,6 +523,24 @@ def strip_comments(line: str) -> str:
     return line.rstrip()
 
 
+# Engineers append a sign-off note to the same comment used as the metadata
+# Parameter name, for example "Speed Up / Down7 % BY 05011402" or
+# "MODIFIED BY 05011402 ON 19/11/2020 ...". That attribution identifies who
+# touched the line, not the engineering value, and must not leak into
+# generated metadata. The bare "BY <code>" form requires at least a 3
+# character, digit-led code so a legitimate description ending in a small
+# number (for example "divide by 2") is left untouched.
+_TRAILING_REVISION_NOTE = re.compile(
+    r"\s*(?:(?:MODIFIED|UPDATED|UPDATE|ADDED|CHANGED|COMMENTED)\s+(?:BY|FOR)\s+\S.*"
+    r"|BY\s+\d[\w\-/]{2,})(?:\s+ON\s+[\d/\-]+)?\s*\.?\s*$",
+    re.IGNORECASE,
+)
+
+
+def strip_revision_note(comment: str) -> str:
+    return _TRAILING_REVISION_NOTE.sub("", comment).strip()
+
+
 def extract_comment(line: str) -> Optional[str]:
     match = re.search(r"\(\*(.*?)\*\)", line)
     if not match:
@@ -531,6 +549,7 @@ def extract_comment(line: str) -> Optional[str]:
     # Some Automation Studio comments use ``(*// text *)``.  The slashes are
     # decoration inside the block comment, not part of the PLC description.
     comment = re.sub(r"^//\s*", "", comment).strip()
+    comment = strip_revision_note(comment)
     return comment or None
 
 
@@ -975,16 +994,29 @@ def parse_type_expr(expr: str) -> TypeInfo:
     if compact_array:
         base, start, end = compact_array.groups()
         expr = f"ARRAY[{start}..{end}] OF {base}"
-    array_match = re.match(r"ARRAY\s*\[\s*(-?\d+)\s*\.\.\s*(-?\d+)\s*\]\s+OF\s+(.+)$", expr, re.IGNORECASE)
+    # The upper/lower bound can be a named CONSTANT (for example
+    # ARRAY[0..gArrayCopy] OF REAL) instead of a literal integer -- valid IEC
+    # 61131-3, and seen in practice when an engineer replaces a literal size
+    # with a named constant. Recognize the declaration as an array of its
+    # element type either way; only fall back to an unresolved array_range
+    # when a bound isn't a literal, since this engine does not evaluate
+    # VAR_CONSTANT values. An unresolved range already means "size unknown"
+    # throughout this module (size_from_type_info returns None for it), so
+    # byte-size validation for these fields stays honest rather than guessing.
+    array_match = re.match(r"ARRAY\s*\[\s*(-?\w+)\s*\.\.\s*(-?\w+)\s*\]\s+OF\s+(.+)$", expr, re.IGNORECASE)
     if array_match:
         start, end, base_expr = array_match.groups()
         nested = parse_type_expr(base_expr)
+        try:
+            bounds = (int(start), int(end))
+        except ValueError:
+            bounds = None
         return TypeInfo(
             name=expr,
             kind="array",
             base=nested.name,
             fields=nested.fields,
-            array_range=(int(start), int(end)),
+            array_range=bounds,
             string_len=nested.string_len,
         )
     string_match = re.match(r"STRING\s*\[\s*(\d+)\s*\]$", expr, re.IGNORECASE)
@@ -1062,7 +1094,16 @@ def parse_typedefs(text: str) -> Dict[str, TypeInfo]:
         elif alias_match and alias_match.group(1).upper() not in {"TYPE", "END_TYPE"}:
             type_name, type_expr = alias_match.groups()
             parsed = parse_type_expr(type_expr)
-            parsed.name = type_name
+            # A plain scalar alias (for example Automation Studio's
+            # auto-generated ArrayCopyOfReal : REAL;) keeps its resolved
+            # target in `.name` -- that is the only field that says what it
+            # aliases. Overwriting it with the alias's own name here made it
+            # self-referential, so dereference_type_name's cycle guard gave
+            # up and returned the alias name unresolved instead of REAL.
+            # Array/struct kinds don't use `.name` to mean "the next type to
+            # resolve", so renaming them to their declared name is safe.
+            if parsed.kind != "alias":
+                parsed.name = type_name
             types[type_name] = parsed
         i += 1
     return types
@@ -1342,10 +1383,14 @@ def format_type_info(type_info: Optional[TypeInfo]) -> str:
     if type_info.kind == "string":
         return f"STRING[{type_info.string_len}]"
     if type_info.kind == "array":
-        base_name = type_info.base or "UNKNOWN"
         bounds = ""
         if type_info.array_range is not None:
             bounds = f"[{type_info.array_range[0]}..{type_info.array_range[1]}]"
+        # Resolve the element type instead of printing its declared name
+        # verbatim: a named alias type (for example ArrayCopyOfReal) must
+        # report the engineering datatype it ultimately resolves to (REAL),
+        # not the alias name.
+        base_name = format_type_info(dereference_type_name(type_info.base)) if type_info.base else "UNKNOWN"
         return f"ARRAY{bounds} OF {base_name}"
     return type_info.name
 
@@ -1366,7 +1411,11 @@ def format_parameter_copy_type(parameter_expr: str, memcpy_size: Optional[int], 
                     count = memcpy_size // element_size
                     start_index = indexes[-1]
                     end_index = start_index + count - 1
-                    return f"ARRAY[{start_index}..{end_index}] OF {base_type.base or 'UNKNOWN'}"
+                    # Report the resolved element type (already computed
+                    # above), not the raw declared name -- a named alias
+                    # type must not leak into the generated datatype string.
+                    element_name = format_type_info(element_type) if element_type is not None else (base_type.base or "UNKNOWN")
+                    return f"ARRAY[{start_index}..{end_index}] OF {element_name}"
     return format_type_info(resolved_type)
 
 
@@ -5701,15 +5750,27 @@ def generate_metadata_workbook(output_excel_path: Path, output_json_path: Option
             proposed, source = fast_metadata_parameter(plc_parameter, plc_tag)
             candidates.append({'plc_parameter':plc_parameter,'plc_tag':plc_tag,
                                'parameter':proposed,'mapping_source':source,
-                               'source_file':param.source_file,'line_number':param.line_number})
+                               'source_file':param.source_file,'line_number':param.line_number,
+                               'offset':param.offset_buffer,'size':param.memcpy_size,
+                               'data_type':param.data_type})
         names, naming_warnings = resolve_name_collisions(candidates)
         metadata_naming_warnings.extend({'groupCode':grp.code,**warning} for warning in naming_warnings)
-        for param, naming in zip(primary_parameters, names):
+        # A repeated PLC comment can legitimately label several rows: one
+        # strided memcpy loop copying a fixed byte count per iteration (for
+        # example 40 serial-number slots, 160 bytes at a time) under one
+        # unchanging comment. Number only that confirmed pattern for the
+        # exported Parameter text; any other repeat stays unmodified so the
+        # duplicate-parameter check still reports it.
+        display_names = suffix_contiguous_array_names(names)
+        for param, naming, display in zip(primary_parameters, names, display_names):
             tag_counter += 1
             tag_code = tag_counter
             plc_parameter = naming['plc_parameter']
             plc_tag = naming['plc_tag']
             metadata_parameter, mapping_source = metadata_display_name(naming['parameter']), naming['mapping_source']
+            # Master/unit/min-max lookups stay keyed on the un-suffixed PLC
+            # comment; only the exported Parameter text is disambiguated.
+            metadata_parameter_display = metadata_display_name(display['parameter'])
             # Bind HMI variable identities, not coincidentally equal captions.
             for identity in (plc_tag,):
                 tags = tag_by_parameter.setdefault(normalize_name(identity), [])
@@ -5755,7 +5816,7 @@ def generate_metadata_workbook(output_excel_path: Path, output_json_path: Option
                 tag_code,                                      # S NO.
                 screen_name,                                    # CASE nw_group_code screen name
                 "BOTH",                                        # Machine Varients
-                metadata_parameter,                            # Approved metadata name, otherwise PLC comment
+                metadata_parameter_display,                    # Approved metadata name, otherwise PLC comment
                 metadata_units,                                # UNITS from master metadata configuration
                 hmi_min if hmi_min is not None else "<null>", # MIN from HMI control
                 hmi_max if hmi_max is not None else "<null>", # MAX from HMI control
@@ -5780,8 +5841,8 @@ def generate_metadata_workbook(output_excel_path: Path, output_json_path: Option
                 "group_code": grp.code,
                 "screen_name": screen_name,
                 "machine_variants": "BOTH",
-                "parameter": metadata_parameter,
-                "description": metadata_parameter,
+                "parameter": metadata_parameter_display,
+                "description": metadata_parameter_display,
                 "plc_parameter": plc_parameter,
                 "plc_tag": plc_tag,
                 "mapping_source": mapping_source,
