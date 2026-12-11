@@ -1,14 +1,19 @@
 """Chopper Command Layer — Task Pipeline action.
 
-Chains the existing byte-packet validation and metadata generation engine
-calls with three new single-project report generators (Correction Notes,
-Validation Report, Project Closure) into one approved, background-run chain:
+Chains byte-packet validation, metadata generation, a MatchView-based
+Correction Note, and two new report generators into one approved,
+background-run chain:
 
-  Check Byte Packet -> (all pass?) -> Generate Metadata -> Correction Notes
-    -> Validation Report -> Project Closure
-                   (fail) -> stop and report errors, wait for correction
+  Check Byte Packet (Developed) -> (all pass?) -> Generate Metadata
+    -> Correction Notes (Base vs Developed) -> Validation Report -> Project Closure
+                                       (fail) -> stop and report errors, wait for correction
 
-Slots mirror bytecheck.py exactly, since step 1 is the same engine call.
+Correction Notes is the real SOP_MEC_CL_015 diff note (backend/core/
+correction_note_export.py), so the pipeline needs both a Base (reference)
+and a Developed (the project being checked and released) project — the
+check, metadata and validation report all run against Developed; Base is
+only used for the Correction Notes diff.
+
 Unlike every other action here, confirming the plan does not run inline —
 _run starts a background job (backend.core.chopper_pipeline.jobs) and
 returns immediately with a pipelineId; the chat UI polls for live progress
@@ -35,11 +40,18 @@ _PATTERNS = [
 
 _SLOTS = [
     SlotDef(
-        key='project_path',
+        key='base_path',
         kind=SlotKind.PROJECT,
-        label='Project folder',
-        prompt='Which Automation Studio project should the pipeline run on? '
-               'Paste the full path or click Attach Project.',
+        label='Base (reference) project',
+        prompt='Which project is the BASE (reference / original) for the Correction Notes comparison? '
+               'Paste the full folder path or click Attach Project.',
+    ),
+    SlotDef(
+        key='developed_path',
+        kind=SlotKind.PROJECT,
+        label='Developed project (checked & released)',
+        prompt='Which project is the DEVELOPED version — the one to check, generate metadata for, and release? '
+               'Paste the full folder path or click Attach Project.',
     ),
     SlotDef(
         key='machine_department',
@@ -96,9 +108,9 @@ register(ActionEntry(
     run=_run,
     summarize=_summarize,
     description=(
-        'Run the full engineering chain on one project: Check Byte Packet, '
-        'Generate Metadata Workbook, Correction Notes, Validation Report and '
-        'Project Closure Report. Steps 2-5 only run if the byte-packet check passes.'
+        'Run the full engineering chain: Check Byte Packet and Generate Metadata on the '
+        'Developed project, a Base-vs-Developed Correction Note, a Validation Report and '
+        'a Project Closure Report. Steps 2-5 only run if the byte-packet check passes.'
     ),
     plan_steps=_PLAN_STEPS,
 ))

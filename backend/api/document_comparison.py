@@ -48,6 +48,15 @@ def export_view(key:str,payload:dict,request:Request):
     return Response(comparison.export_csv(request.state.user,key,payload.get('status','differences'),payload.get('column_filters'),payload.get('sort')),media_type='text/csv; charset=utf-8',headers={'Content-Disposition':f'attachment; filename="document-comparison-{key[:8]}.csv"','Cache-Control':'private, no-store'})
 
 
+@router.get('/results/{key}/review')
+def get_review(key:str,request:Request):return comparison.get_review(request.state.user,key)
+
+
+@router.post('/results/{key}/review/{row_id}')
+def set_review(key:str,row_id:int,payload:dict,request:Request):
+    return comparison.set_review(request.state.user,key,row_id,status=payload.get('status'),comment=payload.get('comment'))
+
+
 @router.get('/results/{key}/pdf-pairs/{pair_id}')
 def pdf_pair(key:str,pair_id:int,request:Request):
     return pdf_comparison.pair_detail(request.state.user,key,pair_id)

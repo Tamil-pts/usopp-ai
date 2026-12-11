@@ -1,7 +1,32 @@
+import requests
 from fastapi import APIRouter,HTTPException,Request
 from backend.core.assist_model import public_configuration,save_configuration,check_model,ModelBusyError
 
 router=APIRouter(tags=['Chopper model'])
+
+@router.get('/api/assist/model/ollama/models')
+def ollama_models(request:Request,baseUrl:str=''):
+    admin(request)
+    from backend.core.assist_model import configuration
+    from backend.core.ollama_client import list_models
+    url=(baseUrl or configuration().get('baseUrl') or 'http://127.0.0.1:11434').strip()
+    try:return {'models':list_models(url)}
+    except requests.RequestException as error:raise HTTPException(502,f'Cannot reach Ollama at {url} ({type(error).__name__}).') from None
+
+@router.post('/api/assist/model/ollama/pull')
+def pull_ollama_model(payload:dict,request:Request):
+    admin(request)
+    from backend.core.assist_model import configuration
+    from backend.core.ollama_client import begin_pull
+    url=(payload.get('baseUrl') or configuration().get('baseUrl') or 'http://127.0.0.1:11434').strip()
+    try:return begin_pull(url,payload.get('model',''))
+    except ValueError as error:raise HTTPException(400,str(error)) from None
+
+@router.get('/api/assist/model/ollama/pull')
+def ollama_pull_status(request:Request):
+    admin(request)
+    from backend.core.ollama_client import pull_status
+    return pull_status()
 
 @router.get('/api/assist/model/retrieval')
 def retrieval_status(request:Request):

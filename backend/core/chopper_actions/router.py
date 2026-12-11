@@ -186,11 +186,24 @@ def _start_collection(entry: 'ActionEntry', user: dict, uid: str, question: str,
         elif len(attached_projects) == 1 and ctx_project and ctx_project != attached_projects[0]:
             slots['base_path'] = ctx_project
             slots['new_path'] = attached_projects[0]
-    elif entry.id in ('bytecheck', 'task_pipeline'):
+    elif entry.id == 'bytecheck':
         if attached_projects:
             slots['project_path'] = attached_projects[0]
         elif ctx_project:
             slots['project_path'] = ctx_project
+    elif entry.id == 'task_pipeline':
+        # Needs Base (reference) + Developed (checked & released). Unlike
+        # matchview, the common entry point here is attaching ONE project in
+        # chat (the one being worked on) — treat that single attachment as
+        # Developed and still ask for Base, rather than requiring two
+        # attachments before anything prefills.
+        if len(attached_projects) >= 2:
+            slots['base_path'] = attached_projects[0]
+            slots['developed_path'] = attached_projects[1]
+        elif attached_projects:
+            slots['developed_path'] = attached_projects[0]
+        elif ctx_project:
+            slots['developed_path'] = ctx_project
 
     # Pre-fill CHOICE slots with department list metadata
     for slot in entry.slots:

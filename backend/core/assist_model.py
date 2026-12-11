@@ -166,8 +166,17 @@ def _fit_context(messages,cfg,reserve,evidence=None,facts=None):
         response=requests.post(base+'/tokenize',json={'content':prompt_text,'add_special':False},timeout=15,allow_redirects=False,**request_options(cfg))
         if response.status_code!=200:raise ValueError('The runtime cannot count this prompt safely.')
         return len(response.json()['tokens'])
+    # The chat-template/tokenize measurement here can undercount what the live
+    # completion call actually sends (template or reasoning-format overhead the
+    # simpler /apply-template+/tokenize path does not replicate). A request that
+    # slips past too small a margin can overflow the model's context after it is
+    # already admitted into the (single, --parallel 1) generation slot, where
+    # llama.cpp stalls silently instead of erroring — so this margin must absorb
+    # real observed drift, not just rounding: a 32-token margin let a 3884-token
+    # prompt + 768-token reserve (4652 total) past a 4096 limit and hung the slot.
+    FIT_MARGIN=768
     compose();used=count();initial=used
-    while used+reserve+32>limit:
+    while used+reserve+FIT_MARGIN>limit:
         if len(messages)>2:
             messages.pop(1);removed_history+=1
         elif bounded_facts is not None and level<4:
@@ -189,14 +198,14 @@ def _fit_context(messages,cfg,reserve,evidence=None,facts=None):
         else:raise ValueError('The required instructions and question exceed the model context. This batch was not analyzed; shorten the question or use a larger context.')
         compose();used=count()
     usage={'usedTokens':used,'promptTokens':used,'initialPromptTokens':initial,'maxContext':limit,'remainingTokens':limit-used,
-           'reservedAnswerTokens':reserve,'fittingMarginTokens':32,'trimmedHistoryMessages':removed_history,'omittedSections':removed_sections,
+           'reservedAnswerTokens':reserve,'fittingMarginTokens':FIT_MARGIN,'trimmedHistoryMessages':removed_history,'omittedSections':removed_sections,
            'factsReduced':facts_reduced,'sourceReductions':source_reductions,'truncated':truncated,'measurement':'llama.cpp chat template tokenizer'}
     report('Context ready; generating local answer',contextUsage=usage)
     return usage,selected
 
 
-def chat_model(system,prompt,history=None,timeout=None,max_tokens=None,on_progress=None,evidence=None,structured=False,output_schema=None,facts=None):
-    cfg=configuration()
+def chat_model(system,prompt,history=None,timeout=None,max_tokens=None,on_progress=None,evidence=None,structured=False,output_schema=None,facts=None,cfg=None):
+    cfg=cfg or configuration()
     enforce_model_policy(cfg)
     if cfg['provider']=='local': return None
     timeout=model_response_timeout(cfg=cfg) if timeout is None else timeout

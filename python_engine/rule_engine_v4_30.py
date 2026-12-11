@@ -1539,7 +1539,14 @@ def main():
             from python_engine.pipeline_graph import evaluate_graph
         except ModuleNotFoundError:
             from pipeline_graph import evaluate_graph
-        data=evaluate_graph(root,config,output_dir,evaluate)
+        progress_path=output_dir/'progress.json'
+        def on_progress(stage_runs,results):
+            snapshot={'stageRuns':stage_runs,'ruleCount':len(results),
+                      'counts':{'pass':sum(r['status']=='PASS' for r in results),'fail':sum(r['status']=='FAIL' for r in results),'not_found':sum(r['status']=='NOT FOUND' for r in results)}}
+            tmp=progress_path.with_suffix('.tmp')
+            tmp.write_text(json.dumps(snapshot,ensure_ascii=False),encoding='utf-8')
+            tmp.replace(progress_path)
+        data=evaluate_graph(root,config,output_dir,evaluate,on_progress=on_progress)
     else:
         data=evaluate_branched_pipeline(root,config,output_dir) if pipeline_mode=='branches' else evaluate(root,rules,output_dir,pipeline_mode)
     Path(a.output_json).write_text(json.dumps(data,indent=2,ensure_ascii=False),encoding='utf-8')

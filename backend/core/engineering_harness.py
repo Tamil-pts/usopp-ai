@@ -43,7 +43,13 @@ def source_evidence(model,db,file,first,last,source_id):
             'excerptShortened':len(excerpt)>1800,'sourceHash':row['sha'],'ownership':'scoped source graph; execution not simulated'}
 
 
-def investigate(project_id,question,user=None,use_model=True,max_passes=2,model_call=None):
+def _selection_schema(source_ids,short):
+    return {'type':'object','properties':{'paragraphs':{'type':'array','minItems':1,'maxItems':2 if short else 6,'items':{'type':'object','properties':{
+        'text':{'type':'string','maxLength':500 if short else 1200},'sourceIds':{'type':'array','minItems':1,'maxItems':4,'items':{'type':'string','enum':source_ids}}},
+        'required':['text','sourceIds'],'additionalProperties':False}}},'required':['paragraphs'],'additionalProperties':False}
+
+
+def investigate(project_id,question,user=None,use_model=True,max_passes=2,model_call=None,model_cfg=None):
     started=time.monotonic();question=str(question).strip()[:4000]
     if not question:raise ValueError('Enter an engineering question.')
     max_passes=max(1,min(2,int(max_passes)));model=owned_model(project_id,user)
@@ -122,13 +128,17 @@ def investigate(project_id,question,user=None,use_model=True,max_passes=2,model_
                      'upstreamCoverageComplete':False,'graphFingerprintUnchanged':model.structure()['fingerprint']==fingerprint}})
     chosen=[fact['id'] for fact in facts];usage=None;model_notice=None;model_used=False
     if use_model and facts:
-        cfg=configuration()
-        if cfg.get('provider')!='embedded':model_notice='The investigation harness uses only the configured embedded model; deterministic verified facts are shown.'
+        cfg=model_cfg or configuration()
+        if model_cfg is None and cfg.get('provider')!='embedded':model_notice='The investigation harness uses only the configured embedded model; deterministic verified facts are shown.'
         else:
             try:
-                generated=(model_call or chat_model)(RANK_SYSTEM,question,evidence=evidence[:8],
+                bounded_evidence=evidence[:8]
+                call_kwargs=dict(evidence=bounded_evidence,
                     facts={'verifiedFacts':[{k:f[k] for k in ('id','kind','sourceIds','text')} for f in facts[:12]]},
-                    max_tokens=160,timeout=120,structured=True)
+                    max_tokens=160,timeout=120,structured=True,cfg=cfg)
+                if model_cfg is not None and cfg.get('provider')!='embedded':
+                    call_kwargs['output_schema']=_selection_schema([item['sourceId'] for item in bounded_evidence],short=True)
+                generated=(model_call or chat_model)(RANK_SYSTEM,question,**call_kwargs)
                 usage=generated.get('contextUsage');selected_ids,error=checked_selection(generated['answer'],facts[:12])
                 if error:model_notice=error+' Showing deterministic facts instead.'
                 else:

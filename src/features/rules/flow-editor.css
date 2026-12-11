@@ -53,3 +53,17 @@
 .featureFlow .featurePaletteItem>button.featureViewRules{position:absolute;right:5px;top:5px;z-index:2;display:grid;place-items:center;min-width:23px;width:23px;height:23px;padding:3px;flex:none;background:#e4f2f6;color:#176783;border:1px solid #9bc4d1;border-radius:4px}
 .featureFlow .featurePaletteItem>button.featureViewRules:hover{background:#cbe6ee}
 .featureFlow .featurePaletteItem>button.featureDelete{top:32px}
+
+/* Live status feedback: a running feature pulses amber, then settles into its result colour. */
+.featureFlow .flowFeature{transition:background-color .35s ease,border-color .35s ease}
+.featureFlow .flowFeature span,.featureFlow .flowGate small{display:inline-block;transition:color .25s ease}
+.featureFlow .flowFeature.statusPass{background:#dcf5e3;border-color:#479262}
+.featureFlow .flowFeature.statusFail{background:#fbdde1;border-color:#c0495c}
+.featureFlow .flowFeature.statusWarn{background:#fff3d6;border-color:#bd8a27}
+.featureFlow .flowFeature.statusRunning{background:#fff8e1;border-color:#d9a416;animation:flowPulse 1.4s ease-in-out infinite}
+.featureFlow span.statusPass,.featureFlow small.statusPass{color:#1f6b38;font-weight:600}
+.featureFlow span.statusFail,.featureFlow small.statusFail{color:#a5243b;font-weight:600}
+.featureFlow span.statusWarn,.featureFlow small.statusWarn{color:#8a5c08;font-weight:600}
+.featureFlow span.statusRunning,.featureFlow small.statusRunning{color:#946a00;font-weight:600}
+@keyframes flowPulse{0%,100%{box-shadow:0 0 0 0 rgba(217,164,22,.35)}50%{box-shadow:0 0 0 4px rgba(217,164,22,0)}}
+@media(prefers-reduced-motion:reduce){.featureFlow .flowFeature.statusRunning{animation:none}}

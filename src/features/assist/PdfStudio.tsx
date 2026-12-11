@@ -1,18 +1,26 @@
 import {useEffect, useRef, useState} from 'react';
 import {
   Archive,
+  BookOpen,
+  Braces,
   ChevronLeft,
   ChevronRight,
   Crop,
   Download,
+  EyeOff,
+  FileOutput,
   FilePlus2,
   FileText,
   GripVertical,
   Hash,
   Image as ImageIcon,
+  KeyRound,
+  Languages,
   Layers,
   Layers2,
+  ListChecks,
   Lock,
+  MessageCircle,
   MessageSquarePlus,
   Minimize2,
   Move,
@@ -21,7 +29,9 @@ import {
   ScanSearch,
   Scissors,
   Search,
+  ShieldCheck,
   Sparkles,
+  Table,
   Tag,
   Trash2,
   Unlock,
@@ -101,6 +111,17 @@ interface PdfStudioProps {
   onBack?: () => void;
 }
 
+/** A collapsible tool card — keeps dense tabs (Optimize/Security/AI Tools) scannable instead of
+ * one long scrolling column of stacked sections. */
+function ToolSection({icon, title, subtitle, defaultOpen, children}: {icon: React.ReactNode; title: string; subtitle?: string; defaultOpen?: boolean; children: React.ReactNode}) {
+  return (
+    <details className="pdfAccordion" open={defaultOpen}>
+      <summary>{icon}{title}{subtitle && <span className="pdfAccordionSubtitle">{subtitle}</span>}</summary>
+      <div className="pdfAccordionBody">{children}</div>
+    </details>
+  );
+}
+
 export default function PdfStudio({initialTab, initialFile, initialDocId, onBack}: PdfStudioProps = {}) {
   const [doc, setDoc] = useState<PdfDocInfo | null>(null);
   const [page, setPage] = useState(1);
@@ -153,6 +174,27 @@ export default function PdfStudio({initialTab, initialFile, initialDocId, onBack
   const [metaFields, setMetaFields] = useState<{title: string; author: string; subject: string; keywords: string; creator: string; producer: string}>({title: '', author: '', subject: '', keywords: '', creator: '', producer: ''});
   const [metaLoaded, setMetaLoaded] = useState(false);
 
+  // Security fields (Phase 5: redact, forms, permissions)
+  const [redactSearchText, setRedactSearchText] = useState('');
+  const [redactResult, setRedactResult] = useState<{redactedCount: number} | null>(null);
+  const [permissions, setPermissions] = useState<{encrypted: boolean; permissions: Record<string, boolean>} | null>(null);
+  const [permFlags, setPermFlags] = useState<Record<string, boolean>>({print: true, copy: false, modify: false, annotate: false, form: false, assemble: false, accessibility: true, print_hq: false});
+  const [formFields, setFormFields] = useState<Array<{name: string; type: string; value: string; page: number; choices: string[]}>>([]);
+  const [formValues, setFormValues] = useState<Record<string, string>>({});
+  const [securityLoaded, setSecurityLoaded] = useState(false);
+
+  // AI fields (Phase 6: chat, key info, structured data, tables, translate, explain, report)
+  const [chatHistory, setChatHistory] = useState<Array<{role: string; content: string; timestamp: string; sourcePages?: number[]; mode?: string}>>([]);
+  const [chatMessage, setChatMessage] = useState('');
+  const [keyInfoResult, setKeyInfoResult] = useState<{fields: Array<{label: string; value: string}>; answer: string} | null>(null);
+  const [structuredDataResult, setStructuredDataResult] = useState<{data: unknown; answer: string} | null>(null);
+  const [schemaHint, setSchemaHint] = useState('');
+  const [tablesAiResult, setTablesAiResult] = useState<{tableCount: number; tables: Array<{page: number; index: number; rows: string[][]}>; description: string} | null>(null);
+  const [translateTarget, setTranslateTarget] = useState('French');
+  const [translateResult, setTranslateResult] = useState<{mode: string; translatedText: string; answer: string} | null>(null);
+  const [explainResult, setExplainResult] = useState<{answer: string} | null>(null);
+  const [reportTitle, setReportTitle] = useState('');
+
   // Sign fields
   const [signerName, setSignerName] = useState('');
   const sigCanvasRef = useRef<HTMLCanvasElement>(null);
@@ -198,6 +240,14 @@ export default function PdfStudio({initialTab, initialFile, initialDocId, onBack
     setRepairResult(null);
     setPdfaValid(null);
     setMetaLoaded(false);
+    setSecurityLoaded(false);
+    setRedactResult(null);
+    setChatHistory([]);
+    setKeyInfoResult(null);
+    setStructuredDataResult(null);
+    setTablesAiResult(null);
+    setTranslateResult(null);
+    setExplainResult(null);
   }, [doc?.docId]);
 
   useEffect(() => {
@@ -209,6 +259,33 @@ export default function PdfStudio({initialTab, initialFile, initialDocId, onBack
       .catch(() => {/* metadata panel is a convenience; ignore transient failures */});
     return () => { active = false; };
   }, [toolTab, doc?.docId, metaLoaded]);
+
+  useEffect(() => {
+    if (toolTab !== 'security' || !doc || securityLoaded) return;
+    let active = true;
+    setSecurityLoaded(true);
+    Promise.all([
+      fetch(`/api/assist/pdf-studio/${encodeURIComponent(doc.docId)}/permissions`, {credentials: 'same-origin'}).then(r => r.json()),
+      fetch(`/api/assist/pdf-studio/${encodeURIComponent(doc.docId)}/form-fields`, {credentials: 'same-origin'}).then(r => r.json()),
+    ]).then(([perms, forms]) => {
+      if (!active) return;
+      setPermissions(perms);
+      setPermFlags(perms.permissions);
+      setFormFields(forms.fields || []);
+      setFormValues(Object.fromEntries((forms.fields || []).map((f: {name: string; value: string}) => [f.name, f.value])));
+    }).catch(() => {/* security panel is a convenience; ignore transient failures */});
+    return () => { active = false; };
+  }, [toolTab, doc?.docId, securityLoaded]);
+
+  useEffect(() => {
+    if (toolTab !== 'ai' || !doc || chatHistory.length) return;
+    let active = true;
+    fetch(`/api/assist/pdf-studio/${encodeURIComponent(doc.docId)}/chat`, {credentials: 'same-origin'})
+      .then(res => res.json())
+      .then(data => { if (active && data.history?.length) setChatHistory(data.history); })
+      .catch(() => {/* chat history is a convenience; ignore transient failures */});
+    return () => { active = false; };
+  }, [toolTab, doc?.docId, chatHistory.length]);
 
   const pageMetaFor = (pno: number) =>
     doc?.pages?.find(p => p.page === pno) || {page: pno, width: 595, height: 842, wordCount: 0};
@@ -652,6 +729,213 @@ export default function PdfStudio({initialTab, initialFile, initialDocId, onBack
       setDoc(data);
       setMetaFields({title: '', author: '', subject: '', keywords: '', creator: '', producer: ''});
       setStatus('All metadata removed.');
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy('');
+    }
+  };
+
+  // --- Phase 5: Security (redact, forms, permissions) ---
+
+  const runRedact = async () => {
+    if (!doc || !redactSearchText.trim()) return;
+    setBusy('Redacting…');
+    setError('');
+    try {
+      const res = await fetch(`/api/assist/pdf-studio/${encodeURIComponent(doc.docId)}/redact`, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({searchText: redactSearchText}),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || 'Redaction failed.');
+      setDoc(data);
+      setRenderTick(t => t + 1);
+      setRedactResult({redactedCount: data.redactedCount});
+      setStatus(`Permanently redacted ${data.redactedCount} area(s).`);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const saveFormFields = async () => {
+    if (!doc) return;
+    setBusy('Saving form fields…');
+    setError('');
+    try {
+      const res = await fetch(`/api/assist/pdf-studio/${encodeURIComponent(doc.docId)}/fill-form`, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({values: formValues}),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || 'Filling form failed.');
+      setDoc(data);
+      setRenderTick(t => t + 1);
+      setStatus(`Filled ${data.filledFields.length} form field(s).`);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const encryptWithPermissions = async () => {
+    if (!doc || !encPassword) return;
+    setBusy('Encrypting PDF with custom permissions…');
+    setError('');
+    try {
+      await downloadBlob(
+        `/api/assist/pdf-studio/${encodeURIComponent(doc.docId)}/encrypt`,
+        {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({password: encPassword, ownerPassword, permissions: permFlags}),
+        },
+        `${doc.filename.replace(/\.pdf$/i, '')}_encrypted.pdf`,
+      );
+      setStatus('AES-256 encrypted PDF (with custom permissions) downloaded.');
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy('');
+    }
+  };
+
+  // --- Phase 6: Chopper AI PDF Intelligence (chat, key info, structured data, translate, explain, report) ---
+
+  const sendChatMessage = async () => {
+    if (!doc || !chatMessage.trim()) return;
+    const message = chatMessage.trim();
+    setBusy('Chopper is reading the document…');
+    setError('');
+    try {
+      const res = await fetch(`/api/assist/pdf-studio/${encodeURIComponent(doc.docId)}/chat`, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({message}),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || 'Chat failed.');
+      setChatHistory(data.history);
+      setChatMessage('');
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const runKeyInfo = async () => {
+    if (!doc) return;
+    setBusy('Extracting key information…');
+    setError('');
+    try {
+      const res = await fetch(`/api/assist/pdf-studio/${encodeURIComponent(doc.docId)}/extract-key-info`, {method: 'POST', credentials: 'same-origin'});
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || 'Extraction failed.');
+      setKeyInfoResult(data);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const runStructuredData = async () => {
+    if (!doc) return;
+    setBusy('Extracting structured data…');
+    setError('');
+    try {
+      const res = await fetch(`/api/assist/pdf-studio/${encodeURIComponent(doc.docId)}/structured-data`, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({schemaHint}),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || 'Extraction failed.');
+      setStructuredDataResult(data);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const runTablesAi = async () => {
+    if (!doc) return;
+    setBusy('Extracting tables…');
+    setError('');
+    try {
+      const res = await fetch(`/api/assist/pdf-studio/${encodeURIComponent(doc.docId)}/extract-tables-ai`, {method: 'POST', credentials: 'same-origin'});
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || 'Extraction failed.');
+      setTablesAiResult(data);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const runTranslate = async () => {
+    if (!doc || !translateTarget.trim()) return;
+    setBusy(`Translating to ${translateTarget}…`);
+    setError('');
+    try {
+      const res = await fetch(`/api/assist/pdf-studio/${encodeURIComponent(doc.docId)}/translate`, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({targetLanguage: translateTarget}),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || 'Translation failed.');
+      setTranslateResult(data);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const runExplain = async () => {
+    if (!doc) return;
+    setBusy('Explaining document…');
+    setError('');
+    try {
+      const res = await fetch(`/api/assist/pdf-studio/${encodeURIComponent(doc.docId)}/explain`, {method: 'POST', credentials: 'same-origin'});
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || 'Explanation failed.');
+      setExplainResult(data);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const runGenerateReport = async () => {
+    if (!doc) return;
+    setBusy('Generating report PDF…');
+    setError('');
+    try {
+      const res = await fetch(`/api/assist/pdf-studio/${encodeURIComponent(doc.docId)}/generate-report`, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({title: reportTitle}),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || 'Report generation failed.');
+      setStatus(`Generated report "${data.filename}". Open it from Recent processing history on the PDF Studio dashboard, or go back and reopen it.`);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -1391,127 +1675,128 @@ export default function PdfStudio({initialTab, initialFile, initialDocId, onBack
                   </button>
                 </div>
 
-                <hr style={{border: 0, borderTop: '1px solid #e2e8f0', width: '100%'}}/>
-                <strong style={{fontSize: '0.84rem', display: 'flex', alignItems: 'center', gap: 6}}><Hash size={13}/> Add Page Numbers</strong>
-                <div style={{display: 'flex', gap: 8, flexWrap: 'wrap'}}>
-                  <label style={{flex: 1}}>Position
-                    <select value={pageNumPosition} onChange={e => setPageNumPosition(e.target.value)}>
-                      <option value="bottom-center">Bottom center</option>
-                      <option value="bottom-left">Bottom left</option>
-                      <option value="bottom-right">Bottom right</option>
-                      <option value="top-center">Top center</option>
-                      <option value="top-left">Top left</option>
-                      <option value="top-right">Top right</option>
+                <ToolSection icon={<Hash size={14}/>} title="Add Page Numbers">
+                  <div style={{display: 'flex', gap: 8, flexWrap: 'wrap'}}>
+                    <label style={{flex: 1}}>Position
+                      <select value={pageNumPosition} onChange={e => setPageNumPosition(e.target.value)}>
+                        <option value="bottom-center">Bottom center</option>
+                        <option value="bottom-left">Bottom left</option>
+                        <option value="bottom-right">Bottom right</option>
+                        <option value="top-center">Top center</option>
+                        <option value="top-left">Top left</option>
+                        <option value="top-right">Top right</option>
+                      </select>
+                    </label>
+                    <label style={{flex: 1}}>Start at<input type="number" min={1} value={pageNumStart} onChange={e => setPageNumStart(Number(e.target.value))}/></label>
+                  </div>
+                  <button type="button" className="btn" disabled={!!busy} onClick={applyPageNumbers}>Add page numbers</button>
+                </ToolSection>
+
+                <ToolSection icon={<Crop size={14}/>} title="Crop Pages">
+                  <div style={{display: 'flex', gap: 8, flexWrap: 'wrap'}}>
+                    {(['top', 'bottom', 'left', 'right'] as const).map(side => (
+                      <label key={side} style={{flex: 1, minWidth: 70}}>{side[0].toUpperCase() + side.slice(1)} (pt)
+                        <input type="number" min={0} value={cropMargins[side]} onChange={e => setCropMargins(m => ({...m, [side]: Number(e.target.value)}))}/>
+                      </label>
+                    ))}
+                  </div>
+                  <label style={{display: 'flex', alignItems: 'center', gap: 6}}>
+                    <input type="checkbox" checked={cropScope === 'selected'} disabled={!selectedPages.size} onChange={e => setCropScope(e.target.checked ? 'selected' : 'all')}/>
+                    Apply only to {selectedPages.size || 0} selected page(s)
+                  </label>
+                  <button type="button" className="btn" disabled={!!busy} onClick={applyCrop}>Crop pages</button>
+                </ToolSection>
+
+                <ToolSection icon={<Scissors size={14}/>} title="Split PDF" subtitle="Downloads a ZIP">
+                  <label>Mode
+                    <select value={splitMode} onChange={e => setSplitMode(e.target.value as typeof splitMode)}>
+                      <option value="every_page">Every page into its own file</option>
+                      <option value="every_n">Every N pages per file</option>
+                      <option value="ranges">Custom page-range groups</option>
                     </select>
                   </label>
-                  <label style={{flex: 1}}>Start at<input type="number" min={1} value={pageNumStart} onChange={e => setPageNumStart(Number(e.target.value))}/></label>
-                </div>
-                <button type="button" className="btn" disabled={!!busy} onClick={applyPageNumbers}>Add page numbers</button>
-
-                <hr style={{border: 0, borderTop: '1px solid #e2e8f0', width: '100%'}}/>
-                <strong style={{fontSize: '0.84rem', display: 'flex', alignItems: 'center', gap: 6}}><Crop size={13}/> Crop Pages</strong>
-                <div style={{display: 'flex', gap: 8, flexWrap: 'wrap'}}>
-                  {(['top', 'bottom', 'left', 'right'] as const).map(side => (
-                    <label key={side} style={{flex: 1, minWidth: 70}}>{side[0].toUpperCase() + side.slice(1)} (pt)
-                      <input type="number" min={0} value={cropMargins[side]} onChange={e => setCropMargins(m => ({...m, [side]: Number(e.target.value)}))}/>
-                    </label>
-                  ))}
-                </div>
-                <label style={{display: 'flex', alignItems: 'center', gap: 6}}>
-                  <input type="checkbox" checked={cropScope === 'selected'} disabled={!selectedPages.size} onChange={e => setCropScope(e.target.checked ? 'selected' : 'all')}/>
-                  Apply only to {selectedPages.size || 0} selected page(s)
-                </label>
-                <button type="button" className="btn" disabled={!!busy} onClick={applyCrop}>Crop pages</button>
-
-                <hr style={{border: 0, borderTop: '1px solid #e2e8f0', width: '100%'}}/>
-                <strong style={{fontSize: '0.84rem', display: 'flex', alignItems: 'center', gap: 6}}><Scissors size={13}/> Split PDF (downloads a ZIP)</strong>
-                <label>Mode
-                  <select value={splitMode} onChange={e => setSplitMode(e.target.value as typeof splitMode)}>
-                    <option value="every_page">Every page into its own file</option>
-                    <option value="every_n">Every N pages per file</option>
-                    <option value="ranges">Custom page-range groups</option>
-                  </select>
-                </label>
-                {splitMode === 'every_n' && (
-                  <label>Pages per file<input type="number" min={1} max={doc.pageCount} value={splitN} onChange={e => setSplitN(Number(e.target.value))}/></label>
-                )}
-                {splitMode === 'ranges' && (
-                  <label>Groups (separate output files with ;)<input value={splitRanges} onChange={e => setSplitRanges(e.target.value)} placeholder="e.g. 1-3;4-5;6"/></label>
-                )}
-                <button type="button" className="btn" disabled={!!busy} onClick={runSplit}>
-                  <Scissors size={14}/> Split &amp; Download ZIP
-                </button>
+                  {splitMode === 'every_n' && (
+                    <label>Pages per file<input type="number" min={1} max={doc.pageCount} value={splitN} onChange={e => setSplitN(Number(e.target.value))}/></label>
+                  )}
+                  {splitMode === 'ranges' && (
+                    <label>Groups (separate output files with ;)<input value={splitRanges} onChange={e => setSplitRanges(e.target.value)} placeholder="e.g. 1-3;4-5;6"/></label>
+                  )}
+                  <button type="button" className="btn" disabled={!!busy} onClick={runSplit}>
+                    <Scissors size={14}/> Split &amp; Download ZIP
+                  </button>
+                </ToolSection>
               </div>
             )}
 
             {toolTab === 'optimize' && (
               <div className="pdfToolSection">
-                <strong style={{fontSize: '0.84rem', display: 'flex', alignItems: 'center', gap: 6}}><Minimize2 size={13}/> Compress PDF</strong>
-                <label>Compression level
-                  <select value={compressLevel} onChange={e => setCompressLevel(e.target.value as typeof compressLevel)}>
-                    <option value="low">Low (best quality)</option>
-                    <option value="medium">Medium (recommended)</option>
-                    <option value="high">High (smallest file)</option>
-                  </select>
-                </label>
-                <button type="button" className="btn primary" disabled={!!busy} onClick={() => void runCompress()}>
-                  <Minimize2 size={14}/> Compress PDF
-                </button>
-                {compressResult && (
-                  <div style={{padding: 10, borderRadius: 8, background: '#f8fafc', border: '1px solid #e2e8f0', fontSize: '0.8rem'}}>
-                    <div>{formatBytes(compressResult.originalSizeBytes)} → {formatBytes(compressResult.compressedSizeBytes)}</div>
-                    <strong style={{color: '#0d9488'}}>{compressResult.savedPercent}% saved</strong> · {compressResult.imagesCompressed} image(s) recompressed
-                  </div>
-                )}
-
-                <hr style={{border: 0, borderTop: '1px solid #e2e8f0', width: '100%'}}/>
-                <strong style={{fontSize: '0.84rem', display: 'flex', alignItems: 'center', gap: 6}}><Wrench size={13}/> Repair PDF</strong>
-                <small style={{color: '#64748b'}}>Detect and recover a damaged or corrupted PDF structure.</small>
-                <button type="button" className="btn" disabled={!!busy} onClick={() => void runRepair()}>
-                  <Wrench size={14}/> Repair PDF
-                </button>
-                {repairResult && (
-                  <div style={{padding: 10, borderRadius: 8, background: '#f8fafc', border: '1px solid #e2e8f0', fontSize: '0.8rem'}}>
-                    {repairResult.issuesFixed.length === 0 ? 'No issues found — structure already valid.' : (
-                      <ul style={{margin: 0, paddingLeft: 18}}>
-                        {repairResult.issuesFixed.map((issue, i) => <li key={i}>{issue}</li>)}
-                      </ul>
-                    )}
-                  </div>
-                )}
-
-                <hr style={{border: 0, borderTop: '1px solid #e2e8f0', width: '100%'}}/>
-                <strong style={{fontSize: '0.84rem', display: 'flex', alignItems: 'center', gap: 6}}><Layers2 size={13}/> Flatten PDF</strong>
-                <small style={{color: '#64748b'}}>Bakes annotations and form fields into the page so they can no longer be edited, keeping the same appearance.</small>
-                <button type="button" className="btn" disabled={!!busy} onClick={() => void runFlatten()}>
-                  <Layers2 size={14}/> Flatten PDF
-                </button>
-
-                <hr style={{border: 0, borderTop: '1px solid #e2e8f0', width: '100%'}}/>
-                <strong style={{fontSize: '0.84rem', display: 'flex', alignItems: 'center', gap: 6}}><Archive size={13}/> Convert to PDF/A</strong>
-                <small style={{color: '#64748b'}}>Archival format for long-term storage. Requires the optional Intelligence Worker (OCRmyPDF).</small>
-                <button type="button" className="btn" disabled={!!busy} onClick={() => void runPdfA()}>
-                  <Archive size={14}/> Convert to PDF/A
-                </button>
-                {pdfaValid !== null && (
-                  <small style={{color: pdfaValid ? '#0d9488' : '#b45309'}}>
-                    {pdfaValid ? 'Converted and validated as PDF/A.' : 'Converted, but conformance could not be verified.'}
-                  </small>
-                )}
-
-                <hr style={{border: 0, borderTop: '1px solid #e2e8f0', width: '100%'}}/>
-                <strong style={{fontSize: '0.84rem', display: 'flex', alignItems: 'center', gap: 6}}><Tag size={13}/> Document Metadata</strong>
-                {(['title', 'author', 'subject', 'keywords', 'creator', 'producer'] as const).map(field => (
-                  <label key={field}>{field[0].toUpperCase() + field.slice(1)}
-                    <input value={metaFields[field]} onChange={e => setMetaFields(m => ({...m, [field]: e.target.value}))}/>
+                <ToolSection icon={<Minimize2 size={14}/>} title="Compress PDF" subtitle={compressResult ? `${compressResult.savedPercent}% saved` : undefined} defaultOpen>
+                  <label>Compression level
+                    <select value={compressLevel} onChange={e => setCompressLevel(e.target.value as typeof compressLevel)}>
+                      <option value="low">Low (best quality)</option>
+                      <option value="medium">Medium (recommended)</option>
+                      <option value="high">High (smallest file)</option>
+                    </select>
                   </label>
-                ))}
-                <div style={{display: 'flex', gap: 8, flexWrap: 'wrap'}}>
-                  <button type="button" className="btn primary" disabled={!!busy} onClick={() => void saveMetadata()}>Save Metadata</button>
-                  <button type="button" className="btn" disabled={!!busy} onClick={() => void removeAllMetadata()}>
-                    <Trash2 size={14}/> Remove All Metadata
+                  <button type="button" className="btn primary" disabled={!!busy} onClick={() => void runCompress()}>
+                    <Minimize2 size={14}/> Compress PDF
                   </button>
-                </div>
+                  {compressResult && (
+                    <div style={{padding: 10, borderRadius: 8, background: '#ffffff', border: '1px solid #e2e8f0', fontSize: '0.8rem'}}>
+                      <div>{formatBytes(compressResult.originalSizeBytes)} → {formatBytes(compressResult.compressedSizeBytes)}</div>
+                      <strong style={{color: '#0d9488'}}>{compressResult.savedPercent}% saved</strong> · {compressResult.imagesCompressed} image(s) recompressed
+                    </div>
+                  )}
+                </ToolSection>
+
+                <ToolSection icon={<Wrench size={14}/>} title="Repair PDF" subtitle="Fix a damaged PDF">
+                  <small style={{color: '#64748b'}}>Detect and recover a damaged or corrupted PDF structure.</small>
+                  <button type="button" className="btn" disabled={!!busy} onClick={() => void runRepair()}>
+                    <Wrench size={14}/> Repair PDF
+                  </button>
+                  {repairResult && (
+                    <div style={{padding: 10, borderRadius: 8, background: '#ffffff', border: '1px solid #e2e8f0', fontSize: '0.8rem'}}>
+                      {repairResult.issuesFixed.length === 0 ? 'No issues found — structure already valid.' : (
+                        <ul style={{margin: 0, paddingLeft: 18}}>
+                          {repairResult.issuesFixed.map((issue, i) => <li key={i}>{issue}</li>)}
+                        </ul>
+                      )}
+                    </div>
+                  )}
+                </ToolSection>
+
+                <ToolSection icon={<Layers2 size={14}/>} title="Flatten PDF" subtitle="Annotations + forms">
+                  <small style={{color: '#64748b'}}>Bakes annotations and form fields into the page so they can no longer be edited, keeping the same appearance.</small>
+                  <button type="button" className="btn" disabled={!!busy} onClick={() => void runFlatten()}>
+                    <Layers2 size={14}/> Flatten PDF
+                  </button>
+                </ToolSection>
+
+                <ToolSection icon={<Archive size={14}/>} title="Convert to PDF/A" subtitle="Archival format">
+                  <small style={{color: '#64748b'}}>Archival format for long-term storage. Requires the optional Intelligence Worker (OCRmyPDF).</small>
+                  <button type="button" className="btn" disabled={!!busy} onClick={() => void runPdfA()}>
+                    <Archive size={14}/> Convert to PDF/A
+                  </button>
+                  {pdfaValid !== null && (
+                    <small style={{color: pdfaValid ? '#0d9488' : '#b45309'}}>
+                      {pdfaValid ? 'Converted and validated as PDF/A.' : 'Converted, but conformance could not be verified.'}
+                    </small>
+                  )}
+                </ToolSection>
+
+                <ToolSection icon={<Tag size={14}/>} title="Document Metadata" subtitle="View, edit, remove">
+                  {(['title', 'author', 'subject', 'keywords', 'creator', 'producer'] as const).map(field => (
+                    <label key={field}>{field[0].toUpperCase() + field.slice(1)}
+                      <input value={metaFields[field]} onChange={e => setMetaFields(m => ({...m, [field]: e.target.value}))}/>
+                    </label>
+                  ))}
+                  <div style={{display: 'flex', gap: 8, flexWrap: 'wrap'}}>
+                    <button type="button" className="btn primary" disabled={!!busy} onClick={() => void saveMetadata()}>Save Metadata</button>
+                    <button type="button" className="btn" disabled={!!busy} onClick={() => void removeAllMetadata()}>
+                      <Trash2 size={14}/> Remove All Metadata
+                    </button>
+                  </div>
+                </ToolSection>
               </div>
             )}
 
@@ -1552,46 +1837,180 @@ export default function PdfStudio({initialTab, initialFile, initialDocId, onBack
 
             {toolTab === 'security' && (
               <div className="pdfToolSection">
-                <strong style={{fontSize: '0.85rem'}}>AES-256 File Encryption</strong>
-                <label>Open Password<input type="password" value={encPassword} onChange={e => setEncPassword(e.target.value)} placeholder="Password required to open PDF"/></label>
-                <label>Owner Password (optional)<input type="password" value={ownerPassword} onChange={e => setOwnerPassword(e.target.value)} placeholder="Permissions password"/></label>
-                <button type="button" className="btn primary" disabled={!encPassword || !!busy} onClick={() => void encryptAndDownload()}>
-                  <Lock size={14}/> Encrypt &amp; Download Protected PDF
-                </button>
+                <ToolSection icon={<Lock size={14}/>} title="Protect PDF with Password" defaultOpen>
+                  <label>Open Password<input type="password" value={encPassword} onChange={e => setEncPassword(e.target.value)} placeholder="Password required to open PDF"/></label>
+                  <label>Owner Password (optional)<input type="password" value={ownerPassword} onChange={e => setOwnerPassword(e.target.value)} placeholder="Permissions password"/></label>
+                  <button type="button" className="btn primary" disabled={!encPassword || !!busy} onClick={() => void encryptAndDownload()}>
+                    <Lock size={14}/> Encrypt &amp; Download Protected PDF
+                  </button>
+                </ToolSection>
 
                 {doc.encrypted && (
-                  <>
-                    <hr style={{border: 0, borderTop: '1px solid #e2e8f0', width: '100%'}}/>
+                  <ToolSection icon={<Unlock size={14}/>} title="Unlock Password-Protected PDF" defaultOpen>
                     <label>Unlock Encrypted PDF<input type="password" value={unlockPassword} onChange={e => setUnlockPassword(e.target.value)} placeholder="Enter PDF password"/></label>
                     <button type="button" className="btn" disabled={!unlockPassword || !!busy} onClick={() => void unlockDocument()}>
                       <Unlock size={14}/> Unlock PDF
                     </button>
-                  </>
+                  </ToolSection>
                 )}
+
+                <ToolSection icon={<ShieldCheck size={14}/>} title="View &amp; Manage Permissions" subtitle={permissions?.encrypted ? 'Encrypted' : 'Not encrypted'}>
+                  <small style={{color: '#64748b'}}>Current working-copy permissions (always open here). Set restricted permissions on an exported encrypted copy below — this needs a separate Owner password to actually take effect (see Protect PDF above).</small>
+                  {permissions && (
+                    <div style={{display: 'flex', flexWrap: 'wrap', gap: 6}}>
+                      {Object.entries(permissions.permissions).map(([name, allowed]) => (
+                        <span key={name} className="badge" style={{background: allowed ? '#ecfdf5' : '#fef2f2', color: allowed ? '#047857' : '#b91c1c'}}>{name.replace('_', ' ')}: {allowed ? 'allowed' : 'denied'}</span>
+                      ))}
+                    </div>
+                  )}
+                  <strong style={{fontSize: '0.8rem', marginTop: 6}}>Set custom permissions on export</strong>
+                  <div style={{display: 'flex', flexWrap: 'wrap', gap: 10}}>
+                    {Object.keys(permFlags).map(name => (
+                      <label key={name} style={{flexDirection: 'row', alignItems: 'center', gap: 6, fontWeight: 400}}>
+                        <input type="checkbox" checked={permFlags[name]} onChange={e => setPermFlags(p => ({...p, [name]: e.target.checked}))}/>
+                        {name.replace('_', ' ')}
+                      </label>
+                    ))}
+                  </div>
+                  <button type="button" className="btn" disabled={!encPassword || !ownerPassword || !!busy} onClick={() => void encryptWithPermissions()}>
+                    <Lock size={14}/> Encrypt with These Permissions
+                  </button>
+                  {!ownerPassword && <small style={{color: '#b45309'}}>Enter an Owner password above (in Protect PDF) different from the Open password — permission restrictions only take effect with a distinct owner password.</small>}
+                </ToolSection>
+
+                <ToolSection icon={<EyeOff size={14}/>} title="Redact Sensitive Information" subtitle="Permanent">
+                  <small style={{color: '#64748b'}}>Permanently removes matching text (not a visual overlay — the underlying content is deleted).</small>
+                  <label>Text to redact (every match on every page)<input value={redactSearchText} onChange={e => setRedactSearchText(e.target.value)} placeholder="e.g. a name, account number, or tag"/></label>
+                  <button type="button" className="btn primary" disabled={!redactSearchText.trim() || !!busy} onClick={() => void runRedact()}>
+                    <EyeOff size={14}/> Redact &amp; Save
+                  </button>
+                  {redactResult && <small style={{color: '#0d9488'}}>Permanently redacted {redactResult.redactedCount} area(s).</small>}
+                </ToolSection>
+
+                <ToolSection icon={<ListChecks size={14}/>} title="Fill &amp; Manage PDF Forms" subtitle={formFields.length ? `${formFields.length} field(s)` : 'No form fields'}>
+                  {formFields.length === 0 ? (
+                    <small style={{color: '#64748b'}}>This document has no AcroForm fields.</small>
+                  ) : (
+                    <>
+                      {formFields.map(field => (
+                        <label key={field.name}>{field.name} <small style={{fontWeight: 400, color: '#94a3b8'}}>(p{field.page} · {field.type})</small>
+                          {field.choices.length ? (
+                            <select value={formValues[field.name] ?? ''} onChange={e => setFormValues(v => ({...v, [field.name]: e.target.value}))}>
+                              <option value="">—</option>
+                              {field.choices.map(choice => <option key={choice} value={choice}>{choice}</option>)}
+                            </select>
+                          ) : (
+                            <input value={formValues[field.name] ?? ''} onChange={e => setFormValues(v => ({...v, [field.name]: e.target.value}))}/>
+                          )}
+                        </label>
+                      ))}
+                      <button type="button" className="btn primary" disabled={!!busy} onClick={() => void saveFormFields()}>Save Form Fields</button>
+                    </>
+                  )}
+                </ToolSection>
               </div>
             )}
 
             {toolTab === 'ai' && (
               <div className="pdfToolSection">
-                <strong style={{fontSize: '0.85rem'}}>AI-Powered Insights &amp; Summary</strong>
-                <label>Ask AI about this PDF (optional)<input value={aiQuestion} onChange={e => setAiQuestion(e.target.value)} placeholder="Summarize key points, or ask a question…"/></label>
-                <button type="button" className="btn primary" disabled={!!busy} onClick={() => void runAiInsights()}>
-                  <Sparkles size={14}/> Generate Summary &amp; Insights
-                </button>
-                {aiResult && (
-                  <div style={{padding: 10, borderRadius: 8, background: '#f8fafc', border: '1px solid #e2e8f0', fontSize: '0.83rem'}}>
-                    <strong>{aiResult.mode}</strong>
-                    <p style={{whiteSpace: 'pre-wrap', margin: '6px 0 0'}}>{aiResult.answer}</p>
-                  </div>
-                )}
+                <ToolSection icon={<Sparkles size={14}/>} title="AI PDF Summarizer &amp; Q&amp;A" defaultOpen>
+                  <label>Ask AI about this PDF (optional)<input value={aiQuestion} onChange={e => setAiQuestion(e.target.value)} placeholder="Summarize key points, or ask a question…"/></label>
+                  <button type="button" className="btn primary" disabled={!!busy} onClick={() => void runAiInsights()}>
+                    <Sparkles size={14}/> Generate Summary &amp; Insights
+                  </button>
+                  {aiResult && (
+                    <div style={{padding: 10, borderRadius: 8, background: '#ffffff', border: '1px solid #e2e8f0', fontSize: '0.83rem'}}>
+                      <strong>{aiResult.mode}</strong>
+                      <p style={{whiteSpace: 'pre-wrap', margin: '6px 0 0'}}>{aiResult.answer}</p>
+                    </div>
+                  )}
+                </ToolSection>
 
-                <hr style={{border: 0, borderTop: '1px solid #e2e8f0', width: '100%'}}/>
-                <strong style={{fontSize: '0.85rem'}}>Create New PDF with Generative AI</strong>
-                <label>Title<input value={aiTitle} onChange={e => setAiTitle(e.target.value)} placeholder="e.g. Ringframe Safety SOP"/></label>
-                <label>Instructions<textarea rows={2} value={aiPrompt} onChange={e => setAiPrompt(e.target.value)} placeholder="Describe what to generate…"/></label>
-                <button type="button" className="btn" disabled={!!busy} onClick={() => void createAiPdf()}>
-                  <FilePlus2 size={14}/> Generate New PDF
-                </button>
+                <ToolSection icon={<MessageCircle size={14}/>} title="Chat with PDF" subtitle={chatHistory.length ? `${chatHistory.length / 2} turn(s)` : undefined}>
+                  <div className="pdfListScroll" style={{maxHeight: 220}}>
+                    {chatHistory.length === 0 && <small style={{color: '#64748b'}}>Ask a follow-up question — answers cite the pages they used.</small>}
+                    {chatHistory.map((turn, i) => (
+                      <div key={i} style={{padding: '6px 8px', borderRadius: 6, background: turn.role === 'user' ? '#eef2ff' : '#ffffff', border: '1px solid #e2e8f0', marginBottom: 4, fontSize: '0.8rem'}}>
+                        <strong style={{textTransform: 'capitalize'}}>{turn.role}</strong>{turn.mode && <small style={{color: '#64748b'}}> · {turn.mode}</small>}
+                        <p style={{whiteSpace: 'pre-wrap', margin: '4px 0 0'}}>{turn.content}</p>
+                        {!!turn.sourcePages?.length && (
+                          <div style={{display: 'flex', gap: 4, marginTop: 4}}>
+                            {turn.sourcePages.map(p => <button key={p} type="button" className="chip" onClick={() => jumpToPage(p)}>Page {p}</button>)}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                  <div style={{display: 'flex', gap: 6}}>
+                    <input value={chatMessage} onChange={e => setChatMessage(e.target.value)} placeholder="Ask a question about this document…" onKeyDown={e => { if (e.key === 'Enter') void sendChatMessage(); }}/>
+                    <button type="button" className="btn primary" disabled={!chatMessage.trim() || !!busy} onClick={() => void sendChatMessage()}>Send</button>
+                  </div>
+                </ToolSection>
+
+                <ToolSection icon={<KeyRound size={14}/>} title="Extract Key Information">
+                  <button type="button" className="btn primary" disabled={!!busy} onClick={() => void runKeyInfo()}>
+                    <KeyRound size={14}/> Extract Key Information
+                  </button>
+                  {keyInfoResult && (
+                    <div style={{padding: 10, borderRadius: 8, background: '#ffffff', border: '1px solid #e2e8f0', fontSize: '0.8rem'}}>
+                      {keyInfoResult.fields.map((f, i) => <div key={i}><strong>{f.label}:</strong> {f.value}</div>)}
+                    </div>
+                  )}
+                </ToolSection>
+
+                <ToolSection icon={<Braces size={14}/>} title="Convert PDF into Structured Data">
+                  <label>Schema hint (optional)<input value={schemaHint} onChange={e => setSchemaHint(e.target.value)} placeholder="e.g. {title, date, sections: [...]}"/></label>
+                  <button type="button" className="btn primary" disabled={!!busy} onClick={() => void runStructuredData()}>
+                    <Braces size={14}/> Extract Structured Data
+                  </button>
+                  {structuredDataResult && (
+                    <pre style={{padding: 10, borderRadius: 8, background: '#ffffff', border: '1px solid #e2e8f0', fontSize: '0.76rem', overflow: 'auto', maxHeight: 220}}>
+                      {JSON.stringify(structuredDataResult.data, null, 2)}
+                    </pre>
+                  )}
+                </ToolSection>
+
+                <ToolSection icon={<Table size={14}/>} title="Extract Tables from PDF" subtitle={tablesAiResult ? `${tablesAiResult.tableCount} table(s)` : undefined}>
+                  <small style={{color: '#64748b'}}>For an Excel download instead, use PDF → Excel in the top bar.</small>
+                  <button type="button" className="btn primary" disabled={!!busy} onClick={() => void runTablesAi()}>
+                    <Table size={14}/> Extract Tables
+                  </button>
+                  {tablesAiResult && <p style={{fontSize: '0.82rem'}}>{tablesAiResult.description}</p>}
+                </ToolSection>
+
+                <ToolSection icon={<Languages size={14}/>} title="Translate PDF">
+                  <label>Target language<input value={translateTarget} onChange={e => setTranslateTarget(e.target.value)} placeholder="e.g. French, Tamil, German"/></label>
+                  <button type="button" className="btn primary" disabled={!translateTarget.trim() || !!busy} onClick={() => void runTranslate()}>
+                    <Languages size={14}/> Translate
+                  </button>
+                  {translateResult && (
+                    translateResult.mode === 'Unavailable'
+                      ? <small style={{color: '#b45309'}}>{translateResult.answer}</small>
+                      : <div style={{padding: 10, borderRadius: 8, background: '#ffffff', border: '1px solid #e2e8f0', fontSize: '0.82rem', whiteSpace: 'pre-wrap'}}>{translateResult.translatedText}</div>
+                  )}
+                </ToolSection>
+
+                <ToolSection icon={<BookOpen size={14}/>} title="Explain Technical Document">
+                  <button type="button" className="btn primary" disabled={!!busy} onClick={() => void runExplain()}>
+                    <BookOpen size={14}/> Explain in Plain Language
+                  </button>
+                  {explainResult && <div style={{padding: 10, borderRadius: 8, background: '#ffffff', border: '1px solid #e2e8f0', fontSize: '0.82rem', whiteSpace: 'pre-wrap'}}>{explainResult.answer}</div>}
+                </ToolSection>
+
+                <ToolSection icon={<FileOutput size={14}/>} title="Generate Report from PDF">
+                  <label>Report title (optional)<input value={reportTitle} onChange={e => setReportTitle(e.target.value)} placeholder="e.g. Weekly Status Report"/></label>
+                  <button type="button" className="btn primary" disabled={!!busy} onClick={() => void runGenerateReport()}>
+                    <FileOutput size={14}/> Generate Report PDF
+                  </button>
+                </ToolSection>
+
+                <ToolSection icon={<FilePlus2 size={14}/>} title="Create New PDF with Generative AI">
+                  <label>Title<input value={aiTitle} onChange={e => setAiTitle(e.target.value)} placeholder="e.g. Ringframe Safety SOP"/></label>
+                  <label>Instructions<textarea rows={2} value={aiPrompt} onChange={e => setAiPrompt(e.target.value)} placeholder="Describe what to generate…"/></label>
+                  <button type="button" className="btn" disabled={!!busy} onClick={() => void createAiPdf()}>
+                    <FilePlus2 size={14}/> Generate New PDF
+                  </button>
+                </ToolSection>
               </div>
             )}
           </div>

@@ -15,3 +15,6 @@
 @media(max-width:650px){.modelConnectionFlow{gap:8px;padding:12px}.modelConnectionFlow span{flex-direction:column;font-size:.75rem;text-align:center}.modelSetupStages{grid-template-columns:repeat(2,minmax(0,1fr))}.modelSaveBar{align-items:flex-start;flex-direction:column}}
 
 .modelCpuChoices{display:flex;flex-wrap:wrap;gap:12px;margin:12px 0}.modelCpuChoices>div{flex:1;min-width:220px;border:1px solid var(--line);border-radius:10px;padding:12px;display:grid;gap:8px}.modelCpuChoices small{color:var(--muted)}
+
+.mcpModelSettings{border-top:1px solid var(--line);margin-top:18px;padding-top:16px;display:grid;gap:4px;min-width:0}.mcpModelSettings h4{margin:0 0 6px}.mcpModelSettings label{display:grid;gap:7px;margin:10px 0}.mcpModelSettings .modelStartup{display:flex;align-items:center;gap:10px;margin:14px 0}.mcpModelSettings p{color:var(--muted);line-height:1.5}
+.modelMcp .mcpProviderGrid{grid-template-columns:repeat(2,minmax(0,1fr));max-width:480px}

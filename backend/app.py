@@ -15,7 +15,7 @@ from backend.api import assist, comparison, knowledge, rules, system, validation
 from backend.core.run_history import current_user
 from backend.core import accounts
 from backend.core.web_security import SecurityHeadersMiddleware,response_headers,unsafe_origin
-from backend.api import assist_settings, assist_attachments, ladder, mcp_settings, compare_export_jobs, data_models, user_settings, br_help, admin_settings, admin_knowledge
+from backend.api import assist_settings, assist_attachments, ladder, mcp_settings, compare_export_jobs, rule_pipeline_jobs, data_models, user_settings, br_help, admin_settings, admin_knowledge
 from backend.api import assist_training, assist_flow, project_intelligence, circuit_compare, edesign, virtual_electrical
 from backend.api import plc_pdf_comparison
 from backend.api import presentation_studio
@@ -213,6 +213,7 @@ app.include_router(assist_flow.router)
 app.include_router(project_intelligence.router)
 app.include_router(ladder.router)
 app.include_router(mcp_settings.router)
+app.include_router(rule_pipeline_jobs.router)
 app.mount('/api/mcp',mcp_app)
 if DIST.exists():
     app.mount('/assets', StaticFiles(directory=DIST/'assets'), name='assets')

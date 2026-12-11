@@ -30,6 +30,8 @@ interface ToolDef {
   merge?: boolean;
   /** Opens a single-office-file picker and converts it via /office-to-pdf instead of opening the editor directly. */
   officeToPdf?: boolean;
+  /** Opens a multi-file picker, uploads each, then OCRs them all via /batch-ocr instead of opening the editor directly. */
+  batchOcr?: boolean;
 }
 
 interface CategoryDef {
@@ -80,7 +82,8 @@ const CATEGORIES: CategoryDef[] = [
     tools: [
       {id: 'compress', label: 'Compress PDF', description: 'Reduce file size with low, medium or high compression.', status: 'ready', tab: 'optimize'},
       {id: 'repair', label: 'Repair PDF', description: 'Detect and recover a damaged or malformed PDF.', status: 'ready', tab: 'optimize'},
-      {id: 'ocr', label: 'OCR PDF', description: 'Make a scanned PDF searchable.', status: 'ready', tab: 'search'},
+      {id: 'ocr', label: 'OCR PDF', description: 'Make a scanned PDF searchable (OCRmyPDF/Tesseract, with a Windows fallback).', status: 'ready', tab: 'search'},
+      {id: 'batch-ocr', label: 'Batch OCR', description: 'Run OCR across several scanned PDFs at once.', status: 'ready', tab: 'search', batchOcr: true},
       {id: 'flatten', label: 'Flatten PDF', description: 'Burn annotations and form fields into the page.', status: 'ready', tab: 'optimize'},
       {id: 'pdfa', label: 'Convert PDF to PDF/A', description: 'Convert and validate an archival PDF/A document.', status: 'ready', tab: 'optimize'},
       {id: 'strip-metadata', label: 'Remove PDF Metadata', description: 'View, edit or clear author, title and other document properties.', status: 'ready', tab: 'optimize'},
@@ -121,7 +124,7 @@ const CATEGORIES: CategoryDef[] = [
       {id: 'watermark', label: 'Add Watermarks', description: 'Stamp a watermark across every page.', status: 'ready', tab: 'edit'},
       {id: 'page-numbers-edit', label: 'Add Page Numbers', description: 'Stamp page numbers on every page.', status: 'ready', tab: 'organize'},
       {id: 'sign', label: 'Sign PDF', description: 'Draw or stamp a signature with an audit trail.', status: 'ready', tab: 'sign'},
-      {id: 'fill-forms', label: 'Fill PDF Forms', description: 'Fill in AcroForm fields.', status: 'soon', tab: 'edit'},
+      {id: 'fill-forms', label: 'Fill PDF Forms', description: 'Fill in AcroForm fields.', status: 'ready', tab: 'security'},
       {id: 'extract-images', label: 'Extract Images from PDF', description: 'Save every embedded image.', status: 'soon', tab: 'edit'},
     ],
   },
@@ -131,10 +134,10 @@ const CATEGORIES: CategoryDef[] = [
     tools: [
       {id: 'protect', label: 'Protect PDF with Password', description: 'Encrypt a PDF with AES-256.', status: 'ready', tab: 'security'},
       {id: 'unlock', label: 'Unlock Password-Protected PDF', description: 'Remove password protection (authorized files only).', status: 'ready', tab: 'security'},
-      {id: 'redact', label: 'Redact Sensitive Information', description: 'Permanently remove sensitive text or images.', status: 'soon', tab: 'edit'},
-      {id: 'compare', label: 'Compare Two PDF Documents', description: 'See exactly what changed between two PDFs.', status: 'ready', tab: 'security', compare: true},
+      {id: 'redact', label: 'Redact Sensitive Information', description: 'Permanently remove sensitive text — true redaction, not a visual overlay.', status: 'ready', tab: 'security'},
+      {id: 'compare', label: 'Compare Two PDF Documents', description: 'Side-by-side review, numbered change list, comments and reviewed/pending status.', status: 'ready', tab: 'security', compare: true},
       {id: 'view-metadata', label: 'View PDF Metadata', description: 'See title, author and document properties.', status: 'ready', tab: 'optimize'},
-      {id: 'permissions', label: 'Manage PDF Permissions', description: "Choose exactly what's allowed: print, copy, edit.", status: 'partial', tab: 'security'},
+      {id: 'permissions', label: 'Manage PDF Permissions', description: "Choose exactly what's allowed: print, copy, edit.", status: 'ready', tab: 'security'},
     ],
   },
   {
@@ -142,14 +145,14 @@ const CATEGORIES: CategoryDef[] = [
     description: 'Summarize, chat, extract and translate with local Chopper AI.',
     tools: [
       {id: 'summarize', label: 'AI PDF Summarizer', description: 'Get an executive summary and key points.', status: 'ready', tab: 'ai'},
-      {id: 'chat', label: 'Chat with PDF', description: 'Ask follow-up questions about this document.', status: 'partial', tab: 'ai'},
+      {id: 'chat', label: 'Chat with PDF', description: 'Ask follow-up questions, with source-page references in every answer.', status: 'ready', tab: 'ai'},
       {id: 'ask', label: 'Ask Questions About PDF', description: 'Ask a specific question and get a grounded answer.', status: 'ready', tab: 'ai'},
-      {id: 'extract-tables', label: 'Extract Tables from PDF', description: 'Pull tables out as structured data.', status: 'partial', tab: 'ai'},
-      {id: 'extract-key-info', label: 'Extract Key Information', description: 'Pull structured key facts from the document.', status: 'soon', tab: 'ai'},
-      {id: 'translate', label: 'Translate PDF', description: 'Translate document content.', status: 'soon', tab: 'ai'},
-      {id: 'structured-data', label: 'Convert PDF into Structured Data', description: 'Extract content into JSON.', status: 'soon', tab: 'ai'},
-      {id: 'generate-report', label: 'Generate Reports from PDF', description: 'Turn a summary into a formatted report PDF.', status: 'soon', tab: 'ai'},
-      {id: 'explain', label: 'Explain Technical Documents', description: 'Get a plain-language explanation.', status: 'partial', tab: 'ai'},
+      {id: 'extract-tables', label: 'Extract Tables from PDF', description: 'Pull tables out as structured data.', status: 'ready', tab: 'ai'},
+      {id: 'extract-key-info', label: 'Extract Key Information', description: 'Pull structured key facts from the document.', status: 'ready', tab: 'ai'},
+      {id: 'translate', label: 'Translate PDF', description: 'Translate document content (requires a configured local AI model).', status: 'ready', tab: 'ai'},
+      {id: 'structured-data', label: 'Convert PDF into Structured Data', description: 'Extract content into JSON.', status: 'ready', tab: 'ai'},
+      {id: 'generate-report', label: 'Generate Reports from PDF', description: 'Turn a summary into a formatted report PDF.', status: 'ready', tab: 'ai'},
+      {id: 'explain', label: 'Explain Technical Documents', description: 'Get a plain-language explanation.', status: 'ready', tab: 'ai'},
       {id: 'compare-specs', label: 'Compare Technical Specifications', description: 'Diff two spec documents and explain the engineering impact.', status: 'soon', tab: 'ai'},
     ],
   },
@@ -179,9 +182,13 @@ export default function PdfStudioDashboard({onCompareTwoPdfs}: {onCompareTwoPdfs
   const [mergeError, setMergeError] = useState('');
   const [officeBusy, setOfficeBusy] = useState(false);
   const [officeError, setOfficeError] = useState('');
+  const [batchOcrBusy, setBatchOcrBusy] = useState(false);
+  const [batchOcrError, setBatchOcrError] = useState('');
+  const [batchOcrResults, setBatchOcrResults] = useState<Array<{docId: string; filename: string; status: string; recognizedWords?: number; error?: string}>>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const mergeInputRef = useRef<HTMLInputElement>(null);
   const officeInputRef = useRef<HTMLInputElement>(null);
+  const batchOcrInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (view !== 'dashboard') return;
@@ -207,9 +214,42 @@ export default function PdfStudioDashboard({onCompareTwoPdfs}: {onCompareTwoPdfs
     if (tool.compare) { onCompareTwoPdfs?.(); return; }
     if (tool.merge) { rememberTool(category, tool); mergeInputRef.current?.click(); return; }
     if (tool.officeToPdf) { rememberTool(category, tool); officeInputRef.current?.click(); return; }
+    if (tool.batchOcr) { rememberTool(category, tool); batchOcrInputRef.current?.click(); return; }
     rememberTool(category, tool);
     setEditorProps({tab: tool.tab});
     setView('editor');
+  };
+
+  const runBatchOcr = async (files: FileList | null) => {
+    const list = Array.from(files || []);
+    if (!list.length) return;
+    setBatchOcrBusy(true);
+    setBatchOcrError('');
+    setBatchOcrResults([]);
+    try {
+      const uploads = await Promise.all(list.map(async file => {
+        const fd = new FormData();
+        fd.append('file', file);
+        const res = await fetch('/api/assist/pdf-studio/upload', {method: 'POST', credentials: 'same-origin', body: fd});
+        const data = await res.json();
+        if (!res.ok) throw new Error(`${file.name}: ${data.detail || 'upload failed'}`);
+        return {docId: data.docId as string, filename: file.name};
+      }));
+      const res = await fetch('/api/assist/pdf-studio/batch-ocr', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({docIds: uploads.map(u => u.docId)}),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || 'Batch OCR failed.');
+      const byId = new Map(uploads.map(u => [u.docId, u.filename]));
+      setBatchOcrResults(data.items.map((item: {docId: string; status: string; recognizedWords?: number; error?: string}) => ({...item, filename: byId.get(item.docId) || item.docId})));
+    } catch (e) {
+      setBatchOcrError((e as Error).message);
+    } finally {
+      setBatchOcrBusy(false);
+    }
   };
 
   const runOfficeToPdf = async (files: FileList | null) => {
@@ -309,6 +349,14 @@ export default function PdfStudioDashboard({onCompareTwoPdfs}: {onCompareTwoPdfs
         hidden
         onChange={e => { void runOfficeToPdf(e.target.files); e.target.value = ''; }}
       />
+      <input
+        ref={batchOcrInputRef}
+        type="file"
+        accept=".pdf,application/pdf"
+        multiple
+        hidden
+        onChange={e => { void runBatchOcr(e.target.files); e.target.value = ''; }}
+      />
 
       <header className="pdfDashboardHeader">
         <div>
@@ -322,6 +370,27 @@ export default function PdfStudioDashboard({onCompareTwoPdfs}: {onCompareTwoPdfs
       {mergeError && <div className="pdfStudioError" role="alert">{mergeError}</div>}
       {officeBusy && <div className="pdfStudioStatus" role="status">Converting to PDF…</div>}
       {officeError && <div className="pdfStudioError" role="alert">{officeError}</div>}
+      {batchOcrBusy && <div className="pdfStudioStatus" role="status">Running OCR on {batchOcrResults.length || '…'} file(s)…</div>}
+      {batchOcrError && <div className="pdfStudioError" role="alert">{batchOcrError}</div>}
+      {!batchOcrBusy && batchOcrResults.length > 0 && (
+        <section className="pdfDashboardRow">
+          <strong>Batch OCR results</strong>
+          <div className="pdfListScroll">
+            {batchOcrResults.map(item => (
+              <button
+                type="button"
+                key={item.docId}
+                className="pdfJumpItem"
+                disabled={item.status !== 'completed'}
+                onClick={() => { setEditorProps({tab: 'search', docId: item.docId}); setView('editor'); }}
+              >
+                <span>{item.filename}</span>
+                <span>{item.status === 'completed' ? `${item.recognizedWords ?? 0} words recognized` : (item.error || 'failed')}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
 
       <div className="pdfDashboardSearch">
         <Search size={14}/>

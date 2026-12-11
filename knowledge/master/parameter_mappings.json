@@ -15825,7 +15825,7 @@
       "plc_parameter": "Average Delivery",
       "plc_tag": "MC_SHIFT_REPORT.CURRENT_SHIFT_PARAMETER[91]",
       "machine_department": "Finisher",
-      "metadata_parameter": "Delivery",
+      "metadata_parameter": "Delivery Speed",
       "status": "configured"
     },
     {
@@ -16484,6 +16484,76 @@
       "plc_tag": "DOFF_REPORT1[17]",
       "machine_department": "Lapformer",
       "metadata_parameter": "DOFF Per lap weight",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "Thick Place stops",
+      "plc_tag": "MC_SHIFT_REPORT.CURRENT_SHIFT_PARAMETER[63]",
+      "machine_department": "Finisher",
+      "metadata_parameter": "Thick Places Stops",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "U %",
+      "plc_tag": "u_percent",
+      "machine_department": "Breaker",
+      "metadata_parameter": "U",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "CV %",
+      "plc_tag": "cv_100cm",
+      "machine_department": "Breaker",
+      "metadata_parameter": "CV",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "Hanks",
+      "plc_tag": "MC_SHIFT_REPORT.CURRENT_SHIFT_PARAMETER[18]",
+      "machine_department": "Breaker",
+      "metadata_parameter": "Hank",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "Current_Shift_Number",
+      "plc_tag": "MC_SHIFT_REPORT.CURRENT_SHIFT_PARAMETER[1]",
+      "machine_department": "Breaker",
+      "metadata_parameter": "Shift Number",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "Current_Shift_Date",
+      "plc_tag": "MC_SHIFT_REPORT.CURRENT_SHIFT_PARAMETER[4]",
+      "machine_department": "Breaker",
+      "metadata_parameter": "Shift Date",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "Current_Shift_Month",
+      "plc_tag": "MC_SHIFT_REPORT.CURRENT_SHIFT_PARAMETER[3]",
+      "machine_department": "Breaker",
+      "metadata_parameter": "Shift Month",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "Current_Shift_Year",
+      "plc_tag": "MC_SHIFT_REPORT.CURRENT_SHIFT_PARAMETER[2]",
+      "machine_department": "Breaker",
+      "metadata_parameter": "Shift Year",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "Current_Shift_Hour",
+      "plc_tag": "MC_SHIFT_REPORT.CURRENT_SHIFT_PARAMETER[5]",
+      "machine_department": "Breaker",
+      "metadata_parameter": "Shift Hour",
+      "status": "configured"
+    },
+    {
+      "plc_parameter": "Current_Shift_Minute",
+      "plc_tag": "MC_SHIFT_REPORT.CURRENT_SHIFT_PARAMETER[6]",
+      "machine_department": "Breaker",
+      "metadata_parameter": "Shift Minute",
       "status": "configured"
     }
   ],

@@ -25,5 +25,8 @@
 .ruleImportSection{border-top:1px solid #dce4ea;margin-top:24px;padding-top:20px}
 .ruleImportSection>header{display:flex;flex-direction:column;gap:4px;margin-bottom:14px}
 .ruleImportSection>header span{font-size:15px;font-weight:400;color:var(--muted,#5b6b78)}
+.ruleImportFeatured{border:2px solid var(--accent,#009b76);border-radius:12px;background:var(--accentbg,#edfff8);padding:18px;margin:0 0 24px}
+.ruleImportFeatured>header b{font-size:18px}
+.ruleImportFeatured .conversationOptions{padding:0}
 @media(max-width:900px){.hmiAllProperties{grid-template-columns:repeat(2,minmax(0,1fr))}.groupedRow{grid-template-columns:1fr 1fr}}
 @media(max-width:600px){.groupedFields,.hmiAllProperties,.groupedRow{grid-template-columns:1fr}.groupedRuleWizard,.groupedCheck{padding:14px}}

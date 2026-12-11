@@ -1,5 +1,6 @@
 """Structured validation flows: ordered steps, decisions and parallel forks."""
 from concurrent.futures import ThreadPoolExecutor
+from threading import Lock
 
 def validate_graph(flow, stages):
     known={s['id']:s for s in stages}
@@ -38,7 +39,10 @@ def validate_graph(flow, stages):
     if not features: raise ValueError('Add at least one feature to the flow.')
     return features
 
-def evaluate_graph(root, config, output_dir, evaluate):
+def evaluate_graph(root, config, output_dir, evaluate, on_progress=None):
+    """on_progress(stage_runs, results), called after each step completes so a
+    caller can surface live status while the flow is still mid-run. Parallel
+    paths report from their own threads, so every shared list is lock-guarded."""
     flow=config.get('pipelineFlow'); stages=config.get('pipelineStages',[])
     used=validate_graph(flow,stages)
     stage_map={s['id']:s for s in stages}; lookup={r['id']:r for r in config.get('rules',[])}
@@ -47,6 +51,12 @@ def evaluate_graph(root, config, output_dir, evaluate):
         if not isinstance(ids,list) or not ids or any(rid not in lookup for rid in ids): raise ValueError('Every feature needs ready rules before running.')
     ordinal={sid:i+1 for i,sid in enumerate(stage_map)}
     output_dir.mkdir(parents=True,exist_ok=True)
+    lock=Lock(); all_results=[]; all_reports=[]; all_runs=[]
+    def report(extra_runs=()):
+        if not on_progress: return
+        with lock:
+            runs_snapshot=all_runs+list(extra_runs); results_snapshot=list(all_results)
+        on_progress(runs_snapshot,results_snapshot)
     def skipped(sequence):
         records=[]
         for n in sequence:
@@ -56,7 +66,7 @@ def evaluate_graph(root, config, output_dir, evaluate):
                 for path in n['paths']: records+=skipped(path)
         return records
     def walk(sequence, inherited):
-        evidence=dict(inherited);results=[];reports=[];runs=[]
+        evidence=dict(inherited)
         for node in sequence:
             nid=node['id'];kind=node['kind']
             if kind=='feature':
@@ -64,29 +74,36 @@ def evaluate_graph(root, config, output_dir, evaluate):
                 data=evaluate(root,[lookup[r] for r in stage['ruleIds']],folder,'sequential')
                 rows=data['results']; evidence[nid]=rows
                 for row in rows: row.update({'pipelineStageId':nid,'pipelineStageName':stage.get('label','')})
-                results.extend(rows)
                 for name in data.get('moduleReports',[]):
                     source=folder/name;destination=output_dir/f"flow_{ordinal[nid]}_{source.name}"
-                    source.replace(destination);reports.append(destination.name)
+                    source.replace(destination)
+                    with lock: all_reports.append(destination.name)
                 status='Pass' if rows and all(r['status']=='PASS' for r in rows) else 'Fail' if any(r['status']=='FAIL' for r in rows) else 'Warning / not found'
-                runs.append({'id':nid,'label':stage.get('label','Feature'),'status':status})
+                with lock: all_results.extend(rows); all_runs.append({'id':nid,'label':stage.get('label','Feature'),'status':status})
+                report()
             elif kind=='decision':
                 check=node['check'];rows=evidence.get(node.get('sourceId'),[])
                 if check=='department_is': answer=str(config.get('machineDepartment','All')).casefold()==node['value'].casefold()
                 elif check=='all_pass': answer=bool(rows) and all(r['status']=='PASS' for r in rows)
                 else: answer=any(r['status'].upper().replace('_',' ') in {'any_fail':['FAIL'],'any_not_found':['NOT FOUND']}[check] for r in rows)
-                runs.append({'id':nid,'label':('Department is '+node['value']) if check=='department_is' else stage_map[node['sourceId']].get('label','Feature')+' / '+check.replace('_',' '),'status':'Yes' if answer else 'No'})
+                with lock: all_runs.append({'id':nid,'label':('Department is '+node['value']) if check=='department_is' else stage_map[node['sourceId']].get('label','Feature')+' / '+check.replace('_',' '),'status':'Yes' if answer else 'No'})
+                report()
                 chosen,other=(node['yes'],node['no']) if answer else (node['no'],node['yes'])
-                child=walk(chosen,evidence);evidence.update(child[0]);results+=child[1];reports+=child[2];runs+=child[3]+skipped(other)
+                child_evidence=walk(chosen,evidence);evidence.update(child_evidence)
+                other_skipped=skipped(other)
+                with lock: all_runs+=other_skipped
+                report()
             elif kind=='end':
-                runs.append({'id':nid,'label':'End / Results','status':'Complete','reason':'Path closed. Results are available after all active paths finish.'})
+                with lock: all_runs.append({'id':nid,'label':'End / Results','status':'Complete','reason':'Path closed. Results are available after all active paths finish.'})
+                report()
                 break
             else:
                 with ThreadPoolExecutor(max_workers=len(node['paths']),thread_name_prefix='flow-path') as pool:
                     children=list(pool.map(lambda path:walk(path,evidence),node['paths']))
-                for child in children: evidence.update(child[0]);results+=child[1];reports+=child[2];runs+=child[3]
-                runs.append({'id':nid,'label':'Parallel paths','status':'Complete'})
-        return evidence,results,reports,runs
-    _,results,reports,runs=walk(flow,{})
-    return {'version':'4.58','pipelineMode':'graph','ruleCount':len(results),'results':results,'moduleReports':reports,'stageRuns':runs,
-            'counts':{'pass':sum(r['status']=='PASS' for r in results),'fail':sum(r['status']=='FAIL' for r in results),'not_found':sum(r['status']=='NOT FOUND' for r in results)}}
+                for child in children: evidence.update(child)
+                with lock: all_runs.append({'id':nid,'label':'Parallel paths','status':'Complete'})
+                report()
+        return evidence
+    walk(flow,{})
+    return {'version':'4.58','pipelineMode':'graph','ruleCount':len(all_results),'results':all_results,'moduleReports':all_reports,'stageRuns':all_runs,
+            'counts':{'pass':sum(r['status']=='PASS' for r in all_results),'fail':sum(r['status']=='FAIL' for r in all_results),'not_found':sum(r['status']=='NOT FOUND' for r in all_results)}}

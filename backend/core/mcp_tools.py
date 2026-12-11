@@ -179,7 +179,8 @@ def compare_engineering_models(project_id:str,other_project_id:str,limit:int=100
 def investigate_engineering_project(project_id:str,question:str,use_model:bool=True,max_passes:int=2)->dict:
     """Run bounded Think-Act-Check graph RAG. Model selects only verified fact IDs; stores diagnostic memory, never approved training."""
     from backend.core.engineering_harness import investigate
-    return investigate(project_id,question,use_model=use_model,max_passes=max_passes)
+    from backend.core import mcp_model
+    return investigate(project_id,question,use_model=use_model,max_passes=max_passes,model_cfg=mcp_model.effective_configuration())
 
 
 @server.tool(annotations=ToolAnnotations(readOnlyHint=True))

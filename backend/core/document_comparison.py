@@ -526,3 +526,29 @@ def export_csv(user,key,status='differences',column_filters=None,sort=None):
                 values.extend((assessment.get('classification',''),safe(describe(row)) if assessment else ''))
             writer.writerow(values)
     return ('\ufeff'+out.getvalue()).encode('utf8')
+
+
+# --- Per-change review state: comments + reviewed/pending, additive to the existing result record ---
+
+def _review_path(user,key):
+    path,_=record(user,key,'results')
+    return path/'review.json'
+
+
+def get_review(user,key):
+    path=_review_path(user,key)
+    return json.loads(path.read_text(encoding='utf8')) if path.is_file() else {}
+
+
+def set_review(user,key,row_id,status=None,comment=None):
+    _,result=record(user,key,'results')
+    if not any(row['id']==row_id for row in result['rows']):fail('Choose a valid change row.',400)
+    if status is not None and status not in ('pending','reviewed'):fail('Choose pending or reviewed.',400)
+    reviews=get_review(user,key)
+    entry={**{'status':'pending','comment':''},**reviews.get(str(row_id),{})}
+    if status is not None:entry['status']=status
+    if comment is not None:entry['comment']=str(comment)[:2000]
+    reviews[str(row_id)]=entry
+    path=_review_path(user,key);path.parent.mkdir(parents=True,exist_ok=True)
+    tmp=path.with_suffix('.tmp');tmp.write_text(json.dumps(reviews,ensure_ascii=False),encoding='utf8');tmp.replace(path)
+    return reviews

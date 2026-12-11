@@ -372,3 +372,76 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.pdfAccordion {
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #f8fafc;
+  overflow: hidden;
+}
+
+.pdfAccordion > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  cursor: pointer;
+  list-style: none;
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+
+.pdfAccordion > summary::-webkit-details-marker {
+  display: none;
+}
+
+.pdfAccordion > summary::before {
+  content: '▸';
+  color: #64748b;
+  font-weight: 400;
+}
+
+.pdfAccordion[open] > summary::before {
+  content: '▾';
+}
+
+.pdfAccordion > summary > svg {
+  color: #0d9488;
+  flex-shrink: 0;
+}
+
+.pdfAccordionSubtitle {
+  margin-left: auto;
+  font-weight: 400;
+  font-size: 0.76rem;
+  color: #64748b;
+}
+
+.pdfAccordionBody {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0 12px 12px;
+  border-top: 1px solid #e2e8f0;
+  padding-top: 10px;
+}
+
+.pdfAccordionBody label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.pdfAccordionBody input,
+.pdfAccordionBody textarea,
+.pdfAccordionBody select {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 7px 9px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font: inherit;
+  font-weight: 400;
+}
