@@ -55,7 +55,7 @@ function evidence(row:Row,highlight:boolean){
 function changedLines(source:string,other:string){const counts=new Map<string,number>();other.split('\n').map(v=>v.trim()).filter(Boolean).forEach(v=>counts.set(v,(counts.get(v)||0)+1));return source.split('\n').map(v=>v.trim()).filter(Boolean).filter(v=>{const n=counts.get(v)||0;if(n){counts.set(v,n-1);return false}return true});}
 const NetworkSection=memo(function NetworkSection({row,result,highlight,overlay,viewport,register,onError}:{row:Row;result:Result;highlight:boolean;overlay:boolean;viewport:RefObject<HTMLDivElement|null>;register:(id:number,node:HTMLElement|null)=>void;onError:()=>void}){
  const section=useRef<HTMLElement>(null),pictures=useRef<HTMLDivElement>(null),height=useRef(280);
- const [visible,setVisible]=useState(false),[text,setText]=useState(false);
+ const [visible,setVisible]=useState(false);
  useEffect(()=>{
   const node=section.current;if(!node)return;
   const observer=new IntersectionObserver(entries=>setVisible(entries[0].isIntersecting),{root:viewport.current,rootMargin:'1000px 0px'});
@@ -86,7 +86,6 @@ const NetworkSection=memo(function NetworkSection({row,result,highlight,overlay,
   })}</div>:<div className="plcPDFPreviewPlaceholder" style={{height:height.current}} aria-hidden="true">Network preview loads as you scroll</div>}
   {(row.base_references?.length||row.compared_references?.length)?<details className="plcPDFText"><summary>Symbol references / separate from Ladder drawing</summary><div>{(['base','compared'] as const).map(side=><pre key={side}>{row[`${side}_references`]?.map(r=>r.text).join('\n')||'No printed symbol table'}</pre>)}</div></details>:null}
   {row.structure&&(row.structure.base_symbols.length>0||row.structure.compared_symbols.length>0||row.structure.open_checks.length>0)&&<details className="plcPDFText"><summary>Engineering evidence · {row.structure.supported?'covered network':'partial recognition'}</summary><div>{(['base','compared'] as const).map(side=><pre key={side}>{row.structure?.[`${side}_symbols`].map(([operand,kind])=>`${operand}: ${kind}`).join('\n')||'No supported symbols'}</pre>)}</div>{row.structure.open_checks.length>0&&<ul>{row.structure.open_checks.map(check=><li key={check}>{check}</li>)}</ul>}</details>}
-  <details className="plcPDFText" onToggle={event=>setText(event.currentTarget.open)}><summary>Extracted network text · Before and After</summary>{text&&<div>{(['base','compared'] as const).map(side=><pre key={side}>{row[side]||'(Network absent)'}</pre>)}</div>}</details>
  </section>;
 });
 

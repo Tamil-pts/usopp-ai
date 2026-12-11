@@ -376,3 +376,114 @@
   padding-bottom: 6px;
   border-bottom: 1px solid var(--border, #e2e8f0);
 }
+
+.stepIndex {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--accent, #4f7ff2);
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+/* Task Pipeline execution card */
+.chopperActionCard.pipelineCard {
+  border-left: 4px solid var(--accent, #4f7ff2);
+}
+
+.pipelineStepper {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 12px 0;
+}
+
+.pipelineStepperNode {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: var(--bg-subtle, #f8fafc);
+  border: 1px solid var(--border, #e2e8f0);
+  color: var(--text-muted, #64748b);
+}
+
+.pipelineStepperNode.complete { border-color: #16a34a; color: #15803d; background: #f0fdf4; }
+.pipelineStepperNode.running { border-color: #4f7ff2; color: #1d4ed8; background: #eff6ff; }
+.pipelineStepperNode.error { border-color: #dc2626; color: #b91c1c; background: #fef2f2; }
+.pipelineStepperNode.skipped { opacity: 0.55; }
+
+.pipelineIcon.complete { color: #16a34a; }
+.pipelineIcon.running { color: #2563eb; }
+.pipelineIcon.error { color: #dc2626; }
+.pipelineIcon.skipped, .pipelineIcon.pending { color: #94a3b8; }
+
+.pipelineIcon.spin { animation: chopperPipelineSpin 1s linear infinite; }
+@keyframes chopperPipelineSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.pipelineStepDetail {
+  background: var(--bg-subtle, #f8fafc);
+  border: 1px solid var(--border, #e2e8f0);
+  border-radius: 6px;
+  padding: 10px 12px;
+  margin: 10px 0;
+  font-size: 12.5px;
+}
+
+.pipelineStepDetail p {
+  margin: 4px 0 0;
+  color: var(--text-muted, #475569);
+}
+
+.pipelineStepStatus {
+  margin-left: 8px;
+  text-transform: uppercase;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--text-muted, #64748b);
+}
+
+.pipelineOutputs {
+  margin-top: 12px;
+}
+
+.pipelineOutputs table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  margin-top: 6px;
+}
+
+.pipelineOutputs th, .pipelineOutputs td {
+  text-align: left;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border, #f1f5f9);
+}
+
+.pipelineOutputActions a {
+  margin-right: 10px;
+  color: var(--accent, #4f7ff2);
+  display: inline-flex;
+}
+
+.pipelineResumeRow {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.pipelineResumeHint {
+  font-size: 11.5px;
+  color: var(--text-muted, #64748b);
+}

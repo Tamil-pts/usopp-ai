@@ -22,7 +22,7 @@ def validate_graph(flow, stages):
                 check=node.get('check')
                 if check=='department_is':
                     if not isinstance(node.get('value'),str) or not node['value'].strip(): raise ValueError('Choose a department for the decision.')
-                elif check in ('all_pass','any_fail','any_warning','any_not_found'):
+                elif check in ('all_pass','any_fail','any_not_found'):
                     if node.get('sourceId') not in ready: raise ValueError('A decision must use a feature that runs before it on every incoming path.')
                 else: raise ValueError('Choose a supported Yes/No condition.')
                 yes=walk(node.get('yes'),ready,depth+1);no=walk(node.get('no'),ready,depth+1)
@@ -74,7 +74,7 @@ def evaluate_graph(root, config, output_dir, evaluate):
                 check=node['check'];rows=evidence.get(node.get('sourceId'),[])
                 if check=='department_is': answer=str(config.get('machineDepartment','All')).casefold()==node['value'].casefold()
                 elif check=='all_pass': answer=bool(rows) and all(r['status']=='PASS' for r in rows)
-                else: answer=any(r['status'].upper().replace('_',' ') in {'any_fail':['FAIL'],'any_warning':['WARN','WARNING'],'any_not_found':['NOT FOUND']}[check] for r in rows)
+                else: answer=any(r['status'].upper().replace('_',' ') in {'any_fail':['FAIL'],'any_not_found':['NOT FOUND']}[check] for r in rows)
                 runs.append({'id':nid,'label':('Department is '+node['value']) if check=='department_is' else stage_map[node['sourceId']].get('label','Feature')+' / '+check.replace('_',' '),'status':'Yes' if answer else 'No'})
                 chosen,other=(node['yes'],node['no']) if answer else (node['no'],node['yes'])
                 child=walk(chosen,evidence);evidence.update(child[0]);results+=child[1];reports+=child[2];runs+=child[3]+skipped(other)

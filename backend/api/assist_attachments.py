@@ -225,3 +225,14 @@ def export_report_dashboard(format: str, payload: dict):
     content, media_type = export_dashboard(dashboard, format)
     return Response(content, media_type=media_type,
                     headers={'Content-Disposition': f'attachment; filename="Chopper_Performance_Report.{format}"'})
+
+
+@router.post('/api/assist/log-decoder/export/{format}')
+def export_log_decoder_report(format: str, payload: dict):
+    from backend.core.log_decoder_export import export_log_decoder
+    from fastapi.responses import Response
+    if format not in {'pdf', 'xlsx'}:
+        raise HTTPException(400, 'Choose PDF or Excel.')
+    body, mime = export_log_decoder(payload, format)
+    return Response(body, media_type=mime,
+                    headers={'Content-Disposition': f'attachment; filename="uSOPp_Log_Decoder_Report.{format}"'})

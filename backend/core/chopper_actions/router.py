@@ -186,7 +186,7 @@ def _start_collection(entry: 'ActionEntry', user: dict, uid: str, question: str,
         elif len(attached_projects) == 1 and ctx_project and ctx_project != attached_projects[0]:
             slots['base_path'] = ctx_project
             slots['new_path'] = attached_projects[0]
-    elif entry.id == 'bytecheck':
+    elif entry.id in ('bytecheck', 'task_pipeline'):
         if attached_projects:
             slots['project_path'] = attached_projects[0]
         elif ctx_project:
@@ -340,12 +340,13 @@ def _build_plan_card(entry: 'ActionEntry', slots: dict, uid: str) -> dict:
         'actionTitle': entry.title,
         'description': entry.description,
         'slotSummary': slot_summary,
+        'steps':       entry.plan_steps,
         'expiresIn':   '15 minutes',
         '_actionState': state,
         'source':      'chopper-action',
         'model':       None,
         'evidence':    [],
-        'answer':      _plan_text(entry.title, slot_summary),
+        'answer':      _plan_text(entry.title, slot_summary, entry.plan_steps),
     }
 
 
@@ -360,8 +361,12 @@ def _rebuild_plan_card(state: dict, user: dict, uid: str, notice: str = '') -> d
     return card
 
 
-def _plan_text(title: str, slot_summary: list[dict]) -> str:
+def _plan_text(title: str, slot_summary: list[dict], steps: list[dict] | None = None) -> str:
     lines = [f'**{title} — Action Plan**', '']
+    if steps:
+        lines.append('**Steps:**')
+        lines.extend(f'{i}. {step["title"]}' for i, step in enumerate(steps, start=1))
+        lines.append('')
     for item in slot_summary:
         lines.append(f'- **{item["label"]}:** {item["value"]}')
     lines += ['', 'Reply **Confirm** to run, or **Cancel** to stop.']
@@ -434,6 +439,15 @@ def _execute_confirmed_plan(state: dict, user: dict, uid: str) -> dict:
 
 
 def _result_text(summary: dict) -> str:
+    if summary.get('actionId') == 'task_pipeline':
+        lines = [
+            f'**Task Pipeline started** — {summary.get("projectName", "")}',
+            '',
+            'Tracking progress below. This can take a few minutes; steps 2-5 only '
+            'run if the byte-packet check passes.',
+        ]
+        return '\n'.join(lines)
+
     if summary.get('actionId') == 'bytecheck':
         c = summary.get('counts') or {}
         lines = [

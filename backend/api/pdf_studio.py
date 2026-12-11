@@ -22,6 +22,14 @@ def upload_pdf(request: Request, file: UploadFile = File(...)):
         file.file.close()
 
 
+@router.get('/recent')
+def recent_documents(request: Request, limit: int = 12):
+    try:
+        return {'items': core.list_recent_documents(request.state.user, limit=limit)}
+    except Exception as err:
+        raise HTTPException(500, str(err))
+
+
 @router.get('/{doc_id}')
 def get_pdf_info(doc_id: str, request: Request, password: str = ''):
     try:
@@ -76,11 +84,22 @@ def search_in_pdf(doc_id: str, request: Request, q: str = ''):
 
 
 @router.post('/{doc_id}/make-searchable')
-def ocr_searchable(doc_id: str, request: Request):
+def ocr_searchable(doc_id: str, request: Request, payload: dict = Body(default_factory=dict)):
     try:
-        return core.make_searchable_pdf(request.state.user, doc_id)
+        return core.make_searchable_pdf(request.state.user, doc_id, language=payload.get('language') or None)
     except Exception as err:
         raise HTTPException(500, f'OCR conversion failed: {err}')
+
+
+@router.post('/batch-ocr')
+def batch_ocr_docs(request: Request, payload: dict = Body(...)):
+    doc_ids = payload.get('docIds')
+    if not isinstance(doc_ids, list) or not all(isinstance(d, str) for d in doc_ids):
+        raise HTTPException(400, 'Provide docIds as a list of document IDs.')
+    try:
+        return {'items': core.batch_ocr(request.state.user, doc_ids, language=payload.get('language') or None)}
+    except Exception as err:
+        raise HTTPException(400, str(err))
 
 
 @router.post('/{doc_id}/to-word')
@@ -94,6 +113,32 @@ def pdf_to_word(doc_id: str, request: Request):
         )
     except Exception as err:
         raise HTTPException(500, f'PDF to Word conversion failed: {err}')
+
+
+@router.post('/{doc_id}/to-excel')
+def pdf_to_excel_doc(doc_id: str, request: Request):
+    try:
+        out_path = core.pdf_to_excel(request.state.user, doc_id)
+        return FileResponse(
+            out_path,
+            filename=out_path.name,
+            media_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        )
+    except Exception as err:
+        raise HTTPException(500, f'PDF to Excel conversion failed: {err}')
+
+
+@router.post('/{doc_id}/to-pptx')
+def pdf_to_pptx_doc(doc_id: str, request: Request):
+    try:
+        out_path = core.pdf_to_pptx(request.state.user, doc_id)
+        return FileResponse(
+            out_path,
+            filename=out_path.name,
+            media_type='application/vnd.openxmlformats-officedocument.presentationml.presentation',
+        )
+    except Exception as err:
+        raise HTTPException(500, f'PDF to PowerPoint conversion failed: {err}')
 
 
 @router.post('/{doc_id}/edit')
@@ -118,6 +163,173 @@ def merge_pdf_doc(doc_id: str, request: Request, file: UploadFile = File(...)):
         file.file.close()
 
 
+@router.post('/office-to-pdf')
+def office_to_pdf_doc(request: Request, file: UploadFile = File(...)):
+    try:
+        raw = file.file.read(100 * 1024 * 1024 + 1)
+        return core.office_file_to_pdf(request.state.user, file.filename or 'document', raw)
+    except Exception as err:
+        raise HTTPException(400, str(err))
+    finally:
+        file.file.close()
+
+
+@router.post('/merge-many')
+def merge_many_pdf_docs(request: Request, files: list[UploadFile] = File(...)):
+    if len(files) < 2:
+        raise HTTPException(400, 'Select at least two PDF files to merge.')
+    if len(files) > 50:
+        raise HTTPException(400, 'Merge up to 50 files at a time.')
+    try:
+        parts: list[tuple[bytes, str]] = []
+        for f in files:
+            raw = f.file.read(100 * 1024 * 1024 + 1)
+            if not raw or len(raw) > 100 * 1024 * 1024:
+                raise HTTPException(400, f'"{f.filename}" must be a PDF up to 100 MB.')
+            parts.append((raw, f.filename or 'document.pdf'))
+        return core.merge_many_pdfs(request.state.user, parts)
+    except HTTPException:
+        raise
+    except Exception as err:
+        raise HTTPException(400, str(err))
+    finally:
+        for f in files:
+            f.file.close()
+
+
+@router.post('/{doc_id}/extract-pages')
+def extract_pages_doc(doc_id: str, request: Request, payload: dict = Body(...)):
+    try:
+        out_path = core.extract_pages_pdf(request.state.user, doc_id, str(payload.get('ranges') or ''))
+        return FileResponse(out_path, filename=out_path.name, media_type='application/pdf')
+    except ValueError as err:
+        raise HTTPException(400, str(err))
+    except Exception as err:
+        raise HTTPException(500, f'Page extraction failed: {err}')
+
+
+@router.post('/{doc_id}/remove-pages')
+def remove_pages_doc(doc_id: str, request: Request, payload: dict = Body(...)):
+    try:
+        return core.remove_pages(request.state.user, doc_id, str(payload.get('ranges') or ''))
+    except Exception as err:
+        raise HTTPException(400, str(err))
+
+
+@router.post('/{doc_id}/reorder-pages')
+def reorder_pages_doc(doc_id: str, request: Request, payload: dict = Body(...)):
+    order = payload.get('order')
+    if not isinstance(order, list) or not order or not all(isinstance(p, int) for p in order):
+        raise HTTPException(400, 'Provide the new page order as a list of page numbers.')
+    try:
+        return core.reorder_pages(request.state.user, doc_id, order)
+    except Exception as err:
+        raise HTTPException(400, str(err))
+
+
+@router.post('/{doc_id}/rotate-pages')
+def rotate_pages_doc(doc_id: str, request: Request, payload: dict = Body(...)):
+    pages = payload.get('pages')
+    if pages is not None and (not isinstance(pages, list) or not all(isinstance(p, int) for p in pages)):
+        raise HTTPException(400, 'Provide pages as a list of page numbers, or omit for every page.')
+    try:
+        return core.rotate_pages(request.state.user, doc_id, pages, int(payload.get('angle') or 90))
+    except Exception as err:
+        raise HTTPException(400, str(err))
+
+
+@router.post('/{doc_id}/page-numbers')
+def page_numbers_doc(doc_id: str, request: Request, payload: dict = Body(...)):
+    try:
+        return core.add_page_numbers(
+            request.state.user, doc_id,
+            position=str(payload.get('position') or 'bottom-center'),
+            start_at=int(payload.get('startAt') or 1),
+            font_size=float(payload.get('fontSize') or 10),
+        )
+    except Exception as err:
+        raise HTTPException(400, str(err))
+
+
+@router.post('/{doc_id}/crop')
+def crop_doc(doc_id: str, request: Request, payload: dict = Body(...)):
+    pages = payload.get('pages')
+    if pages is not None and (not isinstance(pages, list) or not all(isinstance(p, int) for p in pages)):
+        raise HTTPException(400, 'Provide pages as a list of page numbers, or omit for every page.')
+    try:
+        return core.crop_pdf(request.state.user, doc_id, payload.get('margins') or {}, pages)
+    except Exception as err:
+        raise HTTPException(400, str(err))
+
+
+@router.post('/{doc_id}/split')
+def split_doc(doc_id: str, request: Request, payload: dict = Body(...)):
+    try:
+        out_path = core.split_pdf(
+            request.state.user, doc_id,
+            mode=str(payload.get('mode') or ''),
+            pages_per_file=payload.get('pagesPerFile'),
+            ranges=payload.get('ranges'),
+        )
+        return FileResponse(out_path, filename=out_path.name, media_type='application/zip')
+    except ValueError as err:
+        raise HTTPException(400, str(err))
+    except Exception as err:
+        raise HTTPException(500, f'Split failed: {err}')
+
+
+@router.post('/{doc_id}/compress')
+def compress_doc(doc_id: str, request: Request, payload: dict = Body(...)):
+    try:
+        return core.compress_pdf(request.state.user, doc_id, level=str(payload.get('level') or 'medium'))
+    except Exception as err:
+        raise HTTPException(400, str(err))
+
+
+@router.post('/{doc_id}/repair')
+def repair_doc(doc_id: str, request: Request):
+    try:
+        return core.repair_pdf(request.state.user, doc_id)
+    except Exception as err:
+        raise HTTPException(400, str(err))
+
+
+@router.post('/{doc_id}/flatten')
+def flatten_doc(doc_id: str, request: Request):
+    try:
+        return core.flatten_pdf(request.state.user, doc_id)
+    except Exception as err:
+        raise HTTPException(400, str(err))
+
+
+@router.post('/{doc_id}/pdfa')
+def pdfa_doc(doc_id: str, request: Request):
+    try:
+        return core.convert_to_pdfa(request.state.user, doc_id)
+    except Exception as err:
+        raise HTTPException(400, str(err))
+
+
+@router.get('/{doc_id}/metadata')
+def get_metadata_doc(doc_id: str, request: Request):
+    try:
+        return core.get_pdf_metadata(request.state.user, doc_id)
+    except Exception as err:
+        raise HTTPException(400, str(err))
+
+
+@router.post('/{doc_id}/metadata')
+def update_metadata_doc(doc_id: str, request: Request, payload: dict = Body(...)):
+    try:
+        return core.update_pdf_metadata(
+            request.state.user, doc_id,
+            fields=payload.get('fields') or {},
+            remove_all=bool(payload.get('removeAll')),
+        )
+    except Exception as err:
+        raise HTTPException(400, str(err))
+
+
 @router.post('/{doc_id}/sign')
 def sign_pdf_doc(doc_id: str, request: Request, payload: dict = Body(...)):
     try:
@@ -137,13 +349,57 @@ def sign_pdf_doc(doc_id: str, request: Request, payload: dict = Body(...)):
 @router.post('/{doc_id}/encrypt')
 def encrypt_pdf_doc(doc_id: str, request: Request, payload: dict = Body(...)):
     try:
+        permissions = payload.get('permissions')
+        if permissions is not None and not isinstance(permissions, dict):
+            raise HTTPException(400, 'Provide permissions as an object of booleans.')
         out_path = core.encrypt_pdf(
             request.state.user,
             doc_id,
             user_password=str(payload.get('password') or ''),
             owner_password=str(payload.get('ownerPassword') or ''),
+            permissions=permissions,
         )
         return FileResponse(out_path, filename=out_path.name, media_type='application/pdf')
+    except HTTPException:
+        raise
+    except Exception as err:
+        raise HTTPException(400, str(err))
+
+
+@router.get('/{doc_id}/permissions')
+def get_permissions_doc(doc_id: str, request: Request):
+    try:
+        return core.get_pdf_permissions(request.state.user, doc_id)
+    except Exception as err:
+        raise HTTPException(400, str(err))
+
+
+@router.post('/{doc_id}/redact')
+def redact_doc(doc_id: str, request: Request, payload: dict = Body(...)):
+    areas = payload.get('areas')
+    if areas is not None and not isinstance(areas, list):
+        raise HTTPException(400, 'Provide areas as a list of {page,x,y,w,h} objects.')
+    try:
+        return core.redact_pdf(request.state.user, doc_id, areas=areas, search_text=str(payload.get('searchText') or ''))
+    except Exception as err:
+        raise HTTPException(400, str(err))
+
+
+@router.get('/{doc_id}/form-fields')
+def list_form_fields_doc(doc_id: str, request: Request):
+    try:
+        return {'fields': core.list_pdf_form_fields(request.state.user, doc_id)}
+    except Exception as err:
+        raise HTTPException(400, str(err))
+
+
+@router.post('/{doc_id}/fill-form')
+def fill_form_doc(doc_id: str, request: Request, payload: dict = Body(...)):
+    values = payload.get('values')
+    if not isinstance(values, dict):
+        raise HTTPException(400, 'Provide values as an object of {fieldName: value}.')
+    try:
+        return core.fill_pdf_form(request.state.user, doc_id, values)
     except Exception as err:
         raise HTTPException(400, str(err))
 
@@ -160,6 +416,74 @@ def decrypt_pdf_doc(doc_id: str, request: Request, payload: dict = Body(...)):
 def get_ai_insights(doc_id: str, request: Request, payload: dict = Body(default_factory=dict)):
     try:
         return core.ai_insights(request.state.user, doc_id, str(payload.get('question') or ''))
+    except Exception as err:
+        raise HTTPException(500, str(err))
+
+
+@router.get('/{doc_id}/chat')
+def get_chat_doc(doc_id: str, request: Request):
+    try:
+        return {'history': core.get_chat_history(request.state.user, doc_id)}
+    except Exception as err:
+        raise HTTPException(400, str(err))
+
+
+@router.post('/{doc_id}/chat')
+def chat_doc(doc_id: str, request: Request, payload: dict = Body(...)):
+    try:
+        return core.chat_with_pdf(request.state.user, doc_id, str(payload.get('message') or ''))
+    except ValueError as err:
+        raise HTTPException(400, str(err))
+    except Exception as err:
+        raise HTTPException(500, str(err))
+
+
+@router.post('/{doc_id}/extract-key-info')
+def extract_key_info_doc(doc_id: str, request: Request):
+    try:
+        return core.extract_key_information(request.state.user, doc_id)
+    except Exception as err:
+        raise HTTPException(500, str(err))
+
+
+@router.post('/{doc_id}/structured-data')
+def structured_data_doc(doc_id: str, request: Request, payload: dict = Body(default_factory=dict)):
+    try:
+        return core.extract_structured_data(request.state.user, doc_id, schema_hint=str(payload.get('schemaHint') or ''))
+    except Exception as err:
+        raise HTTPException(500, str(err))
+
+
+@router.post('/{doc_id}/extract-tables-ai')
+def extract_tables_ai_doc(doc_id: str, request: Request):
+    try:
+        return core.extract_tables_ai(request.state.user, doc_id)
+    except Exception as err:
+        raise HTTPException(500, str(err))
+
+
+@router.post('/{doc_id}/translate')
+def translate_doc(doc_id: str, request: Request, payload: dict = Body(...)):
+    try:
+        return core.translate_pdf_content(request.state.user, doc_id, str(payload.get('targetLanguage') or ''))
+    except ValueError as err:
+        raise HTTPException(400, str(err))
+    except Exception as err:
+        raise HTTPException(500, str(err))
+
+
+@router.post('/{doc_id}/explain')
+def explain_doc(doc_id: str, request: Request):
+    try:
+        return core.explain_technical_document(request.state.user, doc_id)
+    except Exception as err:
+        raise HTTPException(500, str(err))
+
+
+@router.post('/{doc_id}/generate-report')
+def generate_report_doc(doc_id: str, request: Request, payload: dict = Body(default_factory=dict)):
+    try:
+        return core.generate_report_from_pdf(request.state.user, doc_id, report_title=str(payload.get('title') or ''))
     except Exception as err:
         raise HTTPException(500, str(err))
 

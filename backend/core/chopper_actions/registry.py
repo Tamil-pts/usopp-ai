@@ -46,6 +46,7 @@ class ActionEntry:
     run:           Callable              # (slots: dict, user: dict) -> result dict
     summarize:     Callable              # (result: dict) -> chat-card dict (computed, never LLM)
     description:   str = ''
+    plan_steps:    list[dict] | None = None  # ordered [{'id','title'}, ...] shown on the plan card
 
 
 # ---------------------------------------------------------------------------
@@ -88,6 +89,11 @@ def match_action(text: str) -> ActionEntry | None:
 def _register_builtin_actions() -> None:
     from backend.core.chopper_actions.actions import bytecheck             # noqa: F401 — registers itself
     from backend.core.chopper_actions.actions import matchview             # noqa: F401 — registers itself
+    # task_pipeline is registered before the document-creation actions below
+    # so its unambiguous "pipeline" phrase wins the first-match race against
+    # their broader single-word patterns (e.g. create_quality_report's
+    # "validation report") when a message happens to contain both.
+    from backend.core.chopper_actions.actions import task_pipeline         # noqa: F401 — registers itself
     from backend.core.chopper_actions.actions import project_pack          # noqa: F401 — registers itself
     from backend.core.chopper_actions.actions import create_frd            # noqa: F401 — registers itself
     from backend.core.chopper_actions.actions import create_mom            # noqa: F401 — registers itself

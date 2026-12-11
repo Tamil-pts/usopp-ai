@@ -1,11 +1,12 @@
 import React from 'react';
 import {CheckCircle2, AlertTriangle, XCircle, ArrowRight, RefreshCw, FileText, ExternalLink, Play, Ban, FolderUp, FileUp, Clock} from 'lucide-react';
 import {navigateRoute} from '../../shared/navigation';
+import {ChopperPipelineProgress} from './ChopperPipelineProgress';
 import './chopper-action-card.css';
 
 export interface ChopperActionCardProps {
   card: {
-    type: 'action-question' | 'action-plan' | 'action-summary' | 'action-error' | 'action-cancelled';
+    type: 'action-question' | 'action-plan' | 'action-summary' | 'action-error' | 'action-cancelled' | 'action-pipeline-progress';
     actionId?: string;
     actionTitle?: string;
     description?: string;
@@ -42,6 +43,9 @@ export interface ChopperActionCardProps {
     cases?: Array<{id?: string; title?: string; expected?: string}>;
     score?: number;
     deepLink?: {page: string; sessionId?: string; projectId?: string; scopeId?: string};
+    steps?: Array<{id: string; title: string; status?: string; detail?: string}>;
+    pipelineId?: string;
+    outputs?: Array<{stepTitle: string; fileName: string; type: string; status: string; downloadUrl: string}>;
   };
   onAnswer: (text: string) => void;
   onOpenFeature?: (feature: string) => void;
@@ -132,6 +136,18 @@ export function ChopperActionCard({card, onAnswer, onOpenFeature, onUploadFolder
         </div>
         {card.description && <p className="actionDesc">{card.description}</p>}
         {card.notice && <div className="actionNotice info"><span>{card.notice}</span></div>}
+
+        {card.steps && card.steps.length > 0 && (
+          <div className="docChecklist">
+            <strong>Steps:</strong>
+            {card.steps.map((step, i) => (
+              <div key={step.id || i} className="docItem">
+                <span className="stepIndex">{i + 1}</span>
+                <span className="docTitle">{step.title}</span>
+              </div>
+            ))}
+          </div>
+        )}
 
         <div className="actionSlotSummary">
           {card.slotSummary?.map((slot, i) => (
@@ -420,6 +436,19 @@ export function ChopperActionCard({card, onAnswer, onOpenFeature, onUploadFolder
           </div>
         )}
       </div>
+    );
+  }
+
+  if (card.type === 'action-pipeline-progress') {
+    return (
+      <ChopperPipelineProgress
+        card={{
+          pipelineId: card.pipelineId || '',
+          projectName: card.projectName,
+          steps: (card.steps || []) as any,
+          outputs: card.outputs,
+        }}
+      />
     );
   }
 

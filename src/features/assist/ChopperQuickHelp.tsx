@@ -13,6 +13,7 @@ import {ChopperActionCard} from './ChopperActionCard';
 import {stageBrowserProject} from '../validation/api';
 import {readChatAttachment,type ChatAttachment} from './chatFiles';
 import {navigateRoute} from '../../shared/navigation';
+import {trackPipelineCompletion} from './pipelineNotifications';
 import './chopper-quick-help.css';
 import {openDashboardBuilder,isWorkHubDashboardRequest} from '../workhub/dashboards/bridge';
 
@@ -29,6 +30,10 @@ export function ChopperQuickHelp({context,onOpenChat,placement='floating'}:{cont
  const [attachmentMenu,setAttachmentMenu]=useState(false);
  const [maximized,setMaximized]=useState(false);
  const [minimized,setMinimized]=useState(false);
+ const [hexPos,setHexPos]=useState<{x:number;y:number}|null>(()=>{
+  try{const raw=localStorage.getItem('usopp-chopper-hex-pos');return raw?JSON.parse(raw):null;}catch{return null;}
+ });
+ const hexDrag=useRef<{pointerId:number;startX:number;startY:number;baseX:number;baseY:number;moved:boolean;lastPos:{x:number;y:number}|null}|null>(null);
 
  const projectPicker=useRef<HTMLInputElement>(null);
  const filePicker=useRef<HTMLInputElement>(null);
@@ -36,7 +41,51 @@ export function ChopperQuickHelp({context,onOpenChat,placement='floating'}:{cont
  const launcher=useRef<HTMLButtonElement>(null),input=useRef<HTMLTextAreaElement>(null),scroll=useRef<HTMLDivElement>(null),controller=useRef<AbortController|null>(null),lock=useRef(false);
  const close=()=>{setOpen(false);setMinimized(false);launcher.current?.focus()};
  const newChat=()=>{setMessages([]);setError('');setAttachments([]);setActionState(null);setQuestion('');setProgress('');};
- const suggestedTasks=assistantTasks.filter(task=>modules.includes(task.module)&&(!user.isDemo||task.module!=='workhub')).slice(0,8);
+ const suggestedTasks=assistantTasks.filter(task=>modules.includes(task.module)&&(!user.isDemo||task.module!=='workhub')).slice(0,9);
+
+ function clampHexPos(x:number,y:number){
+  const width=64,height=72,margin=8;
+  const maxX=Math.max(margin,window.innerWidth-width-margin);
+  const maxY=Math.max(margin,window.innerHeight-height-margin);
+  return {x:Math.min(Math.max(margin,x),maxX),y:Math.min(Math.max(margin,y),maxY)};
+ }
+
+ function onHexPointerDown(event:React.PointerEvent<HTMLButtonElement>){
+  const rect=event.currentTarget.getBoundingClientRect();
+  event.currentTarget.setPointerCapture(event.pointerId);
+  hexDrag.current={pointerId:event.pointerId,startX:event.clientX,startY:event.clientY,baseX:rect.left,baseY:rect.top,moved:false,lastPos:null};
+ }
+
+ function onHexPointerMove(event:React.PointerEvent<HTMLButtonElement>){
+  const drag=hexDrag.current;
+  if(!drag||drag.pointerId!==event.pointerId)return;
+  const dx=event.clientX-drag.startX,dy=event.clientY-drag.startY;
+  if(!drag.moved&&(Math.abs(dx)>4||Math.abs(dy)>4))drag.moved=true;
+  if(!drag.moved)return;
+  const next=clampHexPos(drag.baseX+dx,drag.baseY+dy);
+  drag.lastPos=next;
+  const el=event.currentTarget;
+  el.style.left=`${next.x}px`;el.style.top=`${next.y}px`;el.style.right='auto';el.style.bottom='auto';
+ }
+
+ function onHexPointerUp(event:React.PointerEvent<HTMLButtonElement>){
+  const drag=hexDrag.current;
+  if(!drag||drag.pointerId!==event.pointerId)return;
+  hexDrag.current=null;
+  if(drag.moved&&drag.lastPos){
+   setHexPos(drag.lastPos);
+   try{localStorage.setItem('usopp-chopper-hex-pos',JSON.stringify(drag.lastPos));}catch{/* per-viewer convenience only */}
+  }else{
+   setMinimized(false);
+  }
+ }
+
+ useEffect(()=>{
+  if(!hexPos)return;
+  const onResize=()=>setHexPos(current=>current?clampHexPos(current.x,current.y):current);
+  window.addEventListener('resize',onResize);
+  return()=>window.removeEventListener('resize',onResize);
+ },[hexPos]);
 
  useEffect(()=>()=>controller.current?.abort(),[]);
  useEffect(()=>{const openExternal=()=>{setOpen(true);setMinimized(false)};window.addEventListener('usopp-open-chopper',openExternal);return()=>window.removeEventListener('usopp-open-chopper',openExternal)},[]);
@@ -54,6 +103,7 @@ export function ChopperQuickHelp({context,onOpenChat,placement='floating'}:{cont
    setMessages(curr=>[...curr,{role:'assistant',scope:context.label,text:`Project folder uploaded: **${name}** (${staged.uploadedFiles} files). This project is now selected for your questions.`,choices:[
     {label:'Explain machine functions',action:'suggest:Explain the machine functions and operating sequence of this project, with source evidence.'},
     {label:'Run ByteMap validation',action:'suggest:Run ByteMap validation on this project and summarize the results.'},
+    {label:'Run full task pipeline',action:'suggest:Run the full task pipeline on this project: check byte packet, generate metadata, correction notes, validation report and project closure.'},
    ]}]);
   }catch(e){setError((e as Error).message);}
   finally{lock.current=false;setBusy(false);setProgress('');}
@@ -93,6 +143,7 @@ export function ChopperQuickHelp({context,onOpenChat,placement='floating'}:{cont
    project: 'Create new project pack',
    compare: 'Compare two projects in MatchView',
    validation: 'Validate project in ByteMap',
+   pipeline: 'Run the full task pipeline on this project: check byte packet, generate metadata, correction notes, validation report and project closure.',
   };
   void ask(taskMap[task.id]||`Create ${task.name}`);
  }
@@ -132,13 +183,14 @@ export function ChopperQuickHelp({context,onOpenChat,placement='floating'}:{cont
    const data=status.result;
    const actionCard=data?.type?.startsWith('action-')?data:undefined;
    if(data?._actionState)setActionState(data._actionState);
-   else if(data?.type==='action-summary'||data?.type==='action-cancelled'||data?.type==='action-error'){
+   else if(data?.type==='action-summary'||data?.type==='action-cancelled'||data?.type==='action-error'||data?.type==='action-pipeline-progress'){
     setActionState(null);
     if(data?.type==='action-summary'){
      if(data.actionId==='bytecheck')window.dispatchEvent(new CustomEvent('usopp-adopt-validation',{detail:data}));
      else if(data.actionId==='matchview')window.dispatchEvent(new CustomEvent('usopp-adopt-compare',{detail:data}));
     }
    }
+   if(data?.type==='action-pipeline-progress'&&data.pipelineId)trackPipelineCompletion(data.pipelineId,data.projectName);
 
    setMessages(current=>[...current,{
     role:'assistant',
@@ -155,7 +207,17 @@ export function ChopperQuickHelp({context,onOpenChat,placement='floating'}:{cont
  }
 
  return <><button type="button" ref={launcher} className={'btn chopperQuickLauncher '+(open?'selected':'')} title="Ask Chopper or start a task" aria-label="Open Chopper chat" aria-haspopup="dialog" aria-expanded={open} aria-controls="chopper-quick-help" onClick={()=>open?close():setOpen(true)}><Bot size={20}/><span>{placement==='top'?'Chopper / Start a task':'Chopper'}</span>{busy&&<i className="chopperBusyDot"/>}</button>{open&&createPortal(minimized ? (
-   <button type="button" className="chopperHexagonWidget" onClick={()=>setMinimized(false)} title="Chopper is minimized — click to restore" aria-label="Restore Chopper">
+   <button
+    type="button"
+    className="chopperHexagonWidget"
+    style={hexPos?{left:hexPos.x,top:hexPos.y,right:'auto',bottom:'auto'}:undefined}
+    onPointerDown={onHexPointerDown}
+    onPointerMove={onHexPointerMove}
+    onPointerUp={onHexPointerUp}
+    onPointerCancel={onHexPointerUp}
+    title="Chopper is minimized — click to restore, drag to move"
+    aria-label="Restore Chopper (drag to move)"
+   >
     <div className="chopperHexagonInner">
      <Bot size={24}/>
      {busy&&<span className="chopperHexBusyDot"/>}

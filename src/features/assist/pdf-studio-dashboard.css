@@ -1,0 +1,37 @@
+.pdfDashboardRoot{display:grid;gap:18px;max-width:980px}
+
+.pdfDashboardHeader{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.pdfDashboardHeader h1{margin:0;font-size:1.5rem}
+.pdfDashboardHeader p{margin:4px 0 0;color:var(--muted,#667486)}
+
+.pdfDashboardSearch{display:flex;align-items:center;gap:8px;border:1px solid var(--line2,#c6d0da);background:var(--panel,#ffffff);border-radius:8px;padding:8px 12px;color:var(--muted,#667486);max-width:420px}
+.pdfDashboardSearch input{border:none;outline:none;background:transparent;width:100%;font-size:0.875rem;color:var(--text,#17202b)}
+
+.pdfDashboardDrop{display:grid;justify-items:center;gap:6px;text-align:center;padding:32px 20px;border:1px dashed var(--line2,#c6d0da);border-radius:14px;background:var(--panel,#ffffff);color:var(--muted,#667486)}
+.pdfDashboardDrop svg{color:var(--accent,#4f7ff2);margin-bottom:4px}
+.pdfDashboardDrop strong{color:var(--text,#17202b);font-size:1.05rem}
+.pdfDashboardDrop .btn{margin-top:6px}
+
+.pdfDashboardRow{display:grid;gap:8px}
+.pdfDashboardRow>strong{display:flex;align-items:center;gap:6px;font-size:0.85rem}
+.pdfDashboardChipRow{display:flex;flex-wrap:wrap;gap:8px}
+
+.pdfDashboardCategories{display:grid;gap:10px}
+.pdfCategoryBlock{display:grid;gap:8px}
+.pdfCategoryCard{display:flex;align-items:center;gap:14px;text-align:left;width:100%;padding:16px 18px;border:1px solid var(--line,#dce3ea);border-radius:14px;background:var(--panel,#ffffff);color:inherit;cursor:pointer}
+.pdfCategoryCard:hover{border-color:var(--accent,#4f7ff2)}
+.pdfCategoryCard>svg:first-child{color:var(--accent,#4f7ff2);flex-shrink:0}
+.pdfCategoryCard>div{flex:1;min-width:0}
+.pdfCategoryCard h3{margin:0;font-size:1rem}
+.pdfCategoryCard p{margin:2px 0 0;color:var(--muted,#667486);font-size:0.8rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pdfCategoryChevron{flex-shrink:0;color:var(--faint,#8995a3);transition:transform .15s ease}
+.pdfCategoryChevron.open{transform:rotate(90deg)}
+
+.pdfToolGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;padding:0 4px 4px}
+.pdfToolTile{display:grid;gap:6px;justify-items:start;text-align:left;padding:14px;border:1px solid var(--line,#dce3ea);border-radius:12px;background:var(--panel2,#f5f7f9);color:inherit;cursor:pointer}
+.pdfToolTile:hover:not(:disabled){border-color:var(--accent,#4f7ff2)}
+.pdfToolTile:disabled{opacity:.55;cursor:not-allowed}
+.pdfToolTileHead{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%}
+.pdfToolTile p{margin:0;color:var(--muted,#667486);font-size:0.78rem;line-height:1.4}
+
+.pdfDashboardRow .pdfListScroll{max-height:220px}

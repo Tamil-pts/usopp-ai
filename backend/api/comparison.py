@@ -446,6 +446,33 @@ def export_software_correction_note(sid: str, payload: CorrectionNoteRequest = B
         add_run_artifact(result['historyId'], export_path)
     return FileResponse(export_path, filename=export_path.name, media_type=media)
 
+
+class RulesImportRequest(BaseModel):
+    featureName: str = 'Spin Connect'
+    machineDepartment: str = 'All'
+
+
+@router.post('/api/local/compare/rules-import/{sid}')
+def import_comparison_as_rules(sid: str, payload: RulesImportRequest = Body(default_factory=RulesImportRequest)):
+    """Turn this comparison's modified/added/removed diffs into disabled draft rules."""
+    from backend.core.rule_from_compare import rules_from_comparison
+
+    result, work = _comparison_result_for_export(sid)
+    result = dict(result)
+    result['diffs'] = [dict(entry) for entry in result.get('diffs', [])]
+    for entry in result['diffs']:
+        detail_id = entry.get('project_detail_id', '')
+        if re.fullmatch(r'[a-f0-9]{64}', detail_id):
+            detail_path = work / 'hmi_details' / f'{detail_id}.json'
+            if detail_path.is_file():
+                entry.update(json.loads(detail_path.read_text(encoding='utf-8')))
+    config = rules_from_comparison(result, feature_name=payload.featureName, machine_department=payload.machineDepartment)
+    if not config['rules']:
+        raise HTTPException(404, 'No logic, hardware or configuration changes in this comparison could be turned into draft rules.')
+    log.info('RULES_FROM_COMPARISON session=%s rules=%d', sid, len(config['rules']))
+    return config
+
+
 @router.post('/api/compare')
 async def compare_projects(
     base_files:Optional[List[UploadFile]]=File(None),

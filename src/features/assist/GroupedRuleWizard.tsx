@@ -97,6 +97,38 @@ function seedChecks(rule:any):any[]{
  const result=[check];if(rule.kind==='lot_name_packet_hmi'){const h=newCheck('hmi');h.file=(rule.pagePrefix||'Process')+'*.page*';h.variants[0]={...newVariant(),name:rule.controlNamePrefix||'String',nameMatch:'prefix',properties:{...(rule.requiredProperties||{}),...(rule.inputTouchpad?{InputTouchpad:rule.inputTouchpad}:{})}};result.push(h)}return result;
 }
 
+function MatchViewImport({featureName,machineDepartment,onReady}:{featureName:string;machineDepartment:string;onReady:(config:any)=>void}){
+ const [open,setOpen]=useState(false),[runs,setRuns]=useState<any[]>([]),[loading,setLoading]=useState(false);
+ const [busyRun,setBusyRun]=useState(''),[error,setError]=useState('');
+ const load=async()=>{
+  setOpen(true);setError('');
+  if(runs.length||loading)return;
+  setLoading(true);
+  try{const data=await apiJson('/api/history');setRuns((data.runs||[]).filter((row:any)=>row.kind==='compare').slice(0,20))}
+  catch(e:any){setError(e.message||'Could not load recent comparisons.')}
+  finally{setLoading(false)}
+ };
+ const importFrom=async(run:any)=>{
+  setBusyRun(run.id);setError('');
+  try{
+   const history=await apiJson(`/api/history/${encodeURIComponent(run.id)}`);
+   const sessionId=history?.result?.sessionId;
+   if(!sessionId)throw new Error('This comparison no longer has a usable session. Open it from Recent work, then try again.');
+   const config=await apiJson(`/api/local/compare/rules-import/${encodeURIComponent(sessionId)}`,{featureName:featureName||'Spin Connect',machineDepartment:machineDepartment||'All'});
+   onReady(config);
+  }catch(e:any){setError(e.message||'Could not generate draft rules from this comparison.')}
+  finally{setBusyRun('')}
+ };
+ return <section className="ruleImportSection"><header><b>Or import from an existing MatchView comparison</b><span>Turn a saved comparison's modified, added and removed items into disabled draft rules for review — no manual typing.</span></header>
+  {!open?<button type="button" className="btn" onClick={()=>void load()}>Browse recent comparisons</button>:<>
+   {loading&&<p role="status">Loading recent comparisons…</p>}
+   {!loading&&!runs.length&&<p>No saved comparisons yet. Run a MatchView project comparison first, then come back here.</p>}
+   <div className="categoryChoices conversationOptions">{runs.map(run=><button type="button" className="chip" key={run.id} disabled={!!busyRun} onClick={()=>void importFrom(run)}><b>{run.projectName||'Comparison'}</b><small>{run.createdAt?new Date(run.createdAt).toLocaleString():''}{busyRun===run.id?' · Generating draft rules…':''}</small></button>)}</div>
+  </>}
+  {error&&<p className="ruleMessage" role="alert">{error}</p>}
+ </section>;
+}
+
 function GenericGroupedRuleWizard({seed,onReady,departments=DEPARTMENTS}:{seed?:any;onReady:(config:any)=>void;departments?:string[]}){
  const [stage,setStage]=useState(seed?1:0),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const [details,setDetails]=useState({ruleId:seed?.id||'',category:seed?.category||'',name:seed?.name||'',description:seed?.description||seed?.expected||'',featureName:seed?.featureName||'',machineDepartment:seed?.machineScope?.[0]||'All',machineModel:seed?.machineModels?.[0]||'All'});
@@ -106,7 +138,7 @@ function GenericGroupedRuleWizard({seed,onReady,departments=DEPARTMENTS}:{seed?:
  const generate=async()=>{setBusy(true);setError('');try{const result=await apiJson('/api/assist/rule-config',{guided:true,answers:{...details,editingRuleId:seed?.id,configurationFormat:'grouped-v1',checks}});if(result.config?.rules?.[0]?.kind!=='structured_requirements')throw Error('The server is still running the previous rule configuration code. Restart the application, then review this form again.');if(seed?.referenceProfile)Object.assign(result.config.rules[0],{referenceProfile:seed.referenceProfile,referenceFindings:seed.referenceFindings,functionCalls:seed.functionCalls,sourceEvidence:seed.sourceEvidence});if(seed?.featureId&&seed.featureName===details.featureName)result.config.rules[0].featureId=seed.featureId;onReady({...result.config,editingRuleId:seed?.id})}catch(e:any){setError(e.message)}finally{setBusy(false)}};
  return <div className="groupedRuleWizard"><nav aria-label="Rule configuration steps">{['Category','Rule details','Requirements'].map((name,index)=><button className="btn" key={name} disabled={busy||index>stage} aria-current={stage===index?'step':undefined} onClick={()=>setStage(index)}>{index+1}. {name}</button>)}</nav>
   {seed&&!seed.checks&&<p className="ruleMessage">Editing an older rule in the new form. Review its imported requirements and add any HMI or declaration checks before saving. The saved rule is unchanged until you save this draft.</p>}
-  {stage===0&&<><div className="chopperBubble">What would you like to check?</div><div className="categoryChoices conversationOptions">{CATEGORIES.map(category=><button type="button" className="chip" key={category} onClick={()=>{field('category',category);if(!checks.length){const check=newCheck(category.startsWith('HMI')?'hmi':'logic');if(category==='HMI text groups')check.variants[0]={...newVariant(),entity:'TextGroup',controlType:'TextGroup'};setChecks(category==='PLC logic + HMI'?[check,newCheck('hmi')]:[check])};setStage(1)}}><b>{category}</b><small>{guideFor(category).summary}</small></button>)}</div><button className="btn" onClick={()=>setStage(1)}>Skip</button></>}
+  {stage===0&&<><div className="chopperBubble">What would you like to check?</div><div className="categoryChoices conversationOptions">{CATEGORIES.map(category=><button type="button" className="chip" key={category} onClick={()=>{field('category',category);if(!checks.length){const check=newCheck(category.startsWith('HMI')?'hmi':'logic');if(category==='HMI text groups')check.variants[0]={...newVariant(),entity:'TextGroup',controlType:'TextGroup'};setChecks(category==='PLC logic + HMI'?[check,newCheck('hmi')]:[check])};setStage(1)}}><b>{category}</b><small>{guideFor(category).summary}</small></button>)}</div><button className="btn" onClick={()=>setStage(1)}>Skip</button><MatchViewImport featureName={details.featureName} machineDepartment={details.machineDepartment} onReady={onReady}/></>}
   {stage===1&&<><div className="chopperBubble">Tell me about this rule.</div><div className="groupedFields"><label>Rule ID (automatic)<input readOnly value={details.ruleId}/></label><label>Category<select value={details.category} onChange={e=>field('category',e.target.value)}><option value="">Select category</option>{CATEGORIES.map(c=><option key={c}>{c}</option>)}</select></label><label>Rule name<input value={details.name} onChange={e=>field('name',e.target.value)} placeholder="Lot name on the Process screen"/></label><label>Feature<input value={details.featureName} onChange={e=>field('featureName',e.target.value)} placeholder="Spin Connect"/></label><label>Machine / department<select value={details.machineDepartment} onChange={e=>field('machineDepartment',e.target.value)}>{departments.map(d=><option key={d}>{d}</option>)}</select></label><label>Machine model<input value={details.machineModel} onChange={e=>field('machineModel',e.target.value)}/></label><label className="wide">Description<textarea value={details.description} onChange={e=>field('description',e.target.value)} placeholder="Describe what must be present and why."/></label></div><div className="actions"><button className="btn primary" onClick={()=>setStage(2)}>Continue to requirements</button><button className="btn" onClick={()=>setStage(2)}>Skip</button></div></>}
   {stage===2&&<><div className="chopperBubble">Which files and requirements should we check? Enter the file, logic, declarations or HMI properties together below. Add a separate check when another group or control needs different requirements.</div><RequirementsEditor checks={checks} onChange={setChecks}/><div className="actions"><button className="btn primary" disabled={busy} onClick={()=>void generate()}>{busy?'Preparing draft…':'Review configuration'}</button><button className="btn" disabled={busy} onClick={()=>void generate()}>Skip to draft review</button></div></>}
   {error&&<p className="ruleMessage" role="alert">{error}</p>}

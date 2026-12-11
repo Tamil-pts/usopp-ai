@@ -1,24 +1,33 @@
 import {useEffect, useRef, useState} from 'react';
 import {
+  Archive,
   ChevronLeft,
   ChevronRight,
+  Crop,
   Download,
   FilePlus2,
   FileText,
+  GripVertical,
+  Hash,
   Image as ImageIcon,
   Layers,
+  Layers2,
   Lock,
   MessageSquarePlus,
+  Minimize2,
   Move,
   PenTool,
   RotateCw,
   ScanSearch,
+  Scissors,
   Search,
   Sparkles,
+  Tag,
   Trash2,
   Unlock,
   Upload,
   Wand2,
+  Wrench,
 } from 'lucide-react';
 import './pdf-studio.css';
 
@@ -83,14 +92,21 @@ interface PdfDocInfo {
   audit: AuditEntry[];
 }
 
-type ToolTab = 'search' | 'edit' | 'sign' | 'security' | 'ai';
+export type ToolTab = 'search' | 'edit' | 'organize' | 'optimize' | 'sign' | 'security' | 'ai';
 
-export default function PdfStudio() {
+interface PdfStudioProps {
+  initialTab?: ToolTab;
+  initialFile?: File | null;
+  initialDocId?: string;
+  onBack?: () => void;
+}
+
+export default function PdfStudio({initialTab, initialFile, initialDocId, onBack}: PdfStudioProps = {}) {
   const [doc, setDoc] = useState<PdfDocInfo | null>(null);
   const [page, setPage] = useState(1);
   const [scrollAll, setScrollAll] = useState(false);
   const [renderTick, setRenderTick] = useState(0);
-  const [toolTab, setToolTab] = useState<ToolTab>('search');
+  const [toolTab, setToolTab] = useState<ToolTab>(initialTab || 'search');
   const [busy, setBusy] = useState('');
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
@@ -116,6 +132,26 @@ export default function PdfStudio() {
   // Image tool (with drag & resize)
   const [processedImgUrl, setProcessedImgUrl] = useState('');
   const [imgSize, setImgSize] = useState<{w: number; h: number}>({w: 160, h: 110});
+
+  // Organize fields: thumbnail grid (reorder, select), page numbers, crop, split
+  const [pageOrder, setPageOrder] = useState<number[]>([]);
+  const [selectedPages, setSelectedPages] = useState<Set<number>>(new Set());
+  const [dragIndex, setDragIndex] = useState<number | null>(null);
+  const [pageNumPosition, setPageNumPosition] = useState('bottom-center');
+  const [pageNumStart, setPageNumStart] = useState(1);
+  const [cropMargins, setCropMargins] = useState<{top: number; bottom: number; left: number; right: number}>({top: 0, bottom: 0, left: 36, right: 36});
+  const [cropScope, setCropScope] = useState<'all' | 'selected'>('all');
+  const [splitMode, setSplitMode] = useState<'every_page' | 'every_n' | 'ranges'>('every_page');
+  const [splitN, setSplitN] = useState(2);
+  const [splitRanges, setSplitRanges] = useState('');
+
+  // Optimize fields: compress, repair, flatten, PDF/A, metadata
+  const [compressLevel, setCompressLevel] = useState<'low' | 'medium' | 'high'>('medium');
+  const [compressResult, setCompressResult] = useState<{originalSizeBytes: number; compressedSizeBytes: number; savedPercent: number; imagesCompressed: number} | null>(null);
+  const [repairResult, setRepairResult] = useState<{issuesFixed: string[]} | null>(null);
+  const [pdfaValid, setPdfaValid] = useState<boolean | null>(null);
+  const [metaFields, setMetaFields] = useState<{title: string; author: string; subject: string; keywords: string; creator: string; producer: string}>({title: '', author: '', subject: '', keywords: '', creator: '', producer: ''});
+  const [metaLoaded, setMetaLoaded] = useState(false);
 
   // Sign fields
   const [signerName, setSignerName] = useState('');
@@ -151,8 +187,33 @@ export default function PdfStudio() {
     }
   }, [activeHighlight, page, scrollAll, renderTick]);
 
+  useEffect(() => {
+    if (!doc) return;
+    setPageOrder(Array.from({length: doc.pageCount}, (_, i) => i + 1));
+    setSelectedPages(new Set());
+  }, [doc?.docId, doc?.pageCount]);
+
+  useEffect(() => {
+    setCompressResult(null);
+    setRepairResult(null);
+    setPdfaValid(null);
+    setMetaLoaded(false);
+  }, [doc?.docId]);
+
+  useEffect(() => {
+    if (toolTab !== 'optimize' || !doc || metaLoaded) return;
+    let active = true;
+    fetch(`/api/assist/pdf-studio/${encodeURIComponent(doc.docId)}/metadata`, {credentials: 'same-origin'})
+      .then(res => res.json())
+      .then(data => { if (active) { setMetaFields(data); setMetaLoaded(true); } })
+      .catch(() => {/* metadata panel is a convenience; ignore transient failures */});
+    return () => { active = false; };
+  }, [toolTab, doc?.docId, metaLoaded]);
+
   const pageMetaFor = (pno: number) =>
     doc?.pages?.find(p => p.page === pno) || {page: pno, width: 595, height: 842, wordCount: 0};
+
+  const formatBytes = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(2)} MB` : `${(n / 1024).toFixed(1)} KB`);
 
   const currentPageMeta = pageMetaFor(page);
 
@@ -180,6 +241,38 @@ export default function PdfStudio() {
       setBusy('');
     }
   };
+
+  const loadDocById = async (docId: string) => {
+    setBusy('Opening PDF…');
+    setError('');
+    setStatus('');
+    try {
+      const res = await fetch(`/api/assist/pdf-studio/${encodeURIComponent(docId)}`, {credentials: 'same-origin'});
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || 'Could not open this PDF.');
+      setDoc(data);
+      setPage(1);
+      setPin({page: 1, x: 72, y: 100});
+      setRenderTick(t => t + 1);
+      setActiveHighlight(null);
+      setSearchHits([]);
+      setAiResult(null);
+      setStatus(`Reopened ${data.filename} (${data.pageCount} page${data.pageCount === 1 ? '' : 's'}).`);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const openedOnMount = useRef(false);
+  useEffect(() => {
+    if (openedOnMount.current) return;
+    openedOnMount.current = true;
+    if (initialFile) void uploadPdf(initialFile);
+    else if (initialDocId) void loadDocById(initialDocId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const runSearch = async (e?: React.FormEvent) => {
     e?.preventDefault();
@@ -262,6 +355,38 @@ export default function PdfStudio() {
     }
   };
 
+  const convertToExcel = async () => {
+    if (!doc) return;
+    setBusy('Converting PDF to Excel (.xlsx)…');
+    setError('');
+    try {
+      await downloadBlob(`/api/assist/pdf-studio/${encodeURIComponent(doc.docId)}/to-excel`, {method: 'POST'}, `${doc.filename.replace(/\.pdf$/i, '')}.xlsx`);
+      const refreshed = await (await fetch(`/api/assist/pdf-studio/${encodeURIComponent(doc.docId)}`, {credentials: 'same-origin'})).json();
+      setDoc(refreshed);
+      setStatus('Excel (.xlsx) file downloaded.');
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const convertToPptx = async () => {
+    if (!doc) return;
+    setBusy('Converting PDF to PowerPoint (.pptx)…');
+    setError('');
+    try {
+      await downloadBlob(`/api/assist/pdf-studio/${encodeURIComponent(doc.docId)}/to-pptx`, {method: 'POST'}, `${doc.filename.replace(/\.pdf$/i, '')}.pptx`);
+      const refreshed = await (await fetch(`/api/assist/pdf-studio/${encodeURIComponent(doc.docId)}`, {credentials: 'same-origin'})).json();
+      setDoc(refreshed);
+      setStatus('PowerPoint (.pptx) file downloaded.');
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy('');
+    }
+  };
+
   const extractSinglePage = async () => {
     if (!doc) return;
     setBusy(`Extracting page ${page}…`);
@@ -313,6 +438,220 @@ export default function PdfStudio() {
       setDoc(data);
       setRenderTick(t => t + 1);
       setStatus(`Merged ${file.name}. Total pages: ${data.pageCount}.`);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const applyOrganize = async (endpoint: string, payload: Record<string, unknown>, successMsg: string) => {
+    if (!doc) return;
+    setBusy('Processing pages…');
+    setError('');
+    try {
+      const res = await fetch(`/api/assist/pdf-studio/${encodeURIComponent(doc.docId)}/${endpoint}`, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || 'Operation failed.');
+      setDoc(data);
+      setPage(p => Math.min(p, data.pageCount));
+      setRenderTick(t => t + 1);
+      setStatus(successMsg);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const downloadOrganizeFile = async (endpoint: string, payload: Record<string, unknown>, fallbackName: string, successMsg: string) => {
+    if (!doc) return;
+    setBusy('Preparing download…');
+    setError('');
+    try {
+      await downloadBlob(
+        `/api/assist/pdf-studio/${encodeURIComponent(doc.docId)}/${endpoint}`,
+        {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload)},
+        fallbackName,
+      );
+      setStatus(successMsg);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const selectedRanges = () => Array.from(selectedPages).sort((a, b) => a - b).join(',');
+
+  const removeSelectedPages = () => {
+    const ranges = selectedRanges();
+    if (!ranges) { setError('Select at least one page to remove.'); return; }
+    void applyOrganize('remove-pages', {ranges}, `Removed ${selectedPages.size} page(s).`);
+  };
+
+  const extractSelectedPages = () => {
+    const ranges = selectedRanges();
+    if (!ranges || !doc) { setError('Select at least one page to extract.'); return; }
+    void downloadOrganizeFile('extract-pages', {ranges}, `${doc.filename.replace(/\.pdf$/i, '')}_extracted.pdf`, 'Extracted pages downloaded.');
+  };
+
+  const rotateSelectedPages = (angle: number) => {
+    const pages = selectedPages.size ? Array.from(selectedPages) : null;
+    void applyOrganize('rotate-pages', {pages, angle}, pages ? `Rotated ${pages.length} page(s) by ${angle}°.` : `Rotated all pages by ${angle}°.`);
+  };
+
+  const applyReorder = () => {
+    void applyOrganize('reorder-pages', {order: pageOrder}, 'Pages reordered.');
+  };
+
+  const applyPageNumbers = () => {
+    void applyOrganize('page-numbers', {position: pageNumPosition, startAt: pageNumStart}, 'Page numbers added.');
+  };
+
+  const applyCrop = () => {
+    const pages = cropScope === 'selected' && selectedPages.size ? Array.from(selectedPages) : null;
+    void applyOrganize('crop', {margins: cropMargins, pages}, 'Pages cropped.');
+  };
+
+  const runSplit = () => {
+    if (!doc) return;
+    void downloadOrganizeFile(
+      'split',
+      {mode: splitMode, pagesPerFile: splitN, ranges: splitRanges},
+      `${doc.filename.replace(/\.pdf$/i, '')}_split.zip`,
+      'Split files downloaded as a ZIP.',
+    );
+  };
+
+  const runCompress = async () => {
+    if (!doc) return;
+    setBusy(`Compressing PDF (${compressLevel})…`);
+    setError('');
+    try {
+      const res = await fetch(`/api/assist/pdf-studio/${encodeURIComponent(doc.docId)}/compress`, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({level: compressLevel}),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || 'Compression failed.');
+      setDoc(data);
+      setCompressResult({
+        originalSizeBytes: data.originalSizeBytes,
+        compressedSizeBytes: data.compressedSizeBytes,
+        savedPercent: data.savedPercent,
+        imagesCompressed: data.imagesCompressed,
+      });
+      setRenderTick(t => t + 1);
+      setStatus(`Compressed: saved ${data.savedPercent}% (${data.imagesCompressed} image(s) recompressed).`);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const runRepair = async () => {
+    if (!doc) return;
+    setBusy('Repairing PDF…');
+    setError('');
+    try {
+      const res = await fetch(`/api/assist/pdf-studio/${encodeURIComponent(doc.docId)}/repair`, {method: 'POST', credentials: 'same-origin'});
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || 'Repair failed.');
+      setDoc(data);
+      setRepairResult({issuesFixed: data.issuesFixed || []});
+      setRenderTick(t => t + 1);
+      setStatus(data.issuesFixed?.length ? `Repaired ${data.issuesFixed.length} issue(s).` : 'Validated — no issues found.');
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const runFlatten = async () => {
+    if (!doc) return;
+    setBusy('Flattening annotations and form fields…');
+    setError('');
+    try {
+      const res = await fetch(`/api/assist/pdf-studio/${encodeURIComponent(doc.docId)}/flatten`, {method: 'POST', credentials: 'same-origin'});
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || 'Flatten failed.');
+      setDoc(data);
+      setRenderTick(t => t + 1);
+      setStatus(data.flattenedPages ? `Flattened ${data.flattenedPages} page(s).` : 'No annotations or form fields to flatten.');
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const runPdfA = async () => {
+    if (!doc) return;
+    setBusy('Converting to PDF/A…');
+    setError('');
+    try {
+      const res = await fetch(`/api/assist/pdf-studio/${encodeURIComponent(doc.docId)}/pdfa`, {method: 'POST', credentials: 'same-origin'});
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || 'PDF/A conversion failed.');
+      setDoc(data);
+      setPdfaValid(!!data.pdfaValid);
+      setRenderTick(t => t + 1);
+      setStatus(data.pdfaValid ? 'Converted to PDF/A and validated.' : 'PDF/A conversion completed; conformance unverified.');
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const saveMetadata = async () => {
+    if (!doc) return;
+    setBusy('Saving metadata…');
+    setError('');
+    try {
+      const res = await fetch(`/api/assist/pdf-studio/${encodeURIComponent(doc.docId)}/metadata`, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({fields: metaFields}),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || 'Saving metadata failed.');
+      setDoc(data);
+      setStatus('Metadata updated.');
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const removeAllMetadata = async () => {
+    if (!doc) return;
+    setBusy('Removing metadata…');
+    setError('');
+    try {
+      const res = await fetch(`/api/assist/pdf-studio/${encodeURIComponent(doc.docId)}/metadata`, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({removeAll: true}),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || 'Removing metadata failed.');
+      setDoc(data);
+      setMetaFields({title: '', author: '', subject: '', keywords: '', creator: '', producer: ''});
+      setStatus('All metadata removed.');
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -516,6 +855,8 @@ export default function PdfStudio() {
   const filteredTerminals = (doc?.terminals || []).filter(t =>
     !termFilter.trim() || t.terminal.toLowerCase().includes(termFilter.trim().toLowerCase()),
   );
+
+  const orderChanged = !!doc && pageOrder.length === doc.pageCount && pageOrder.some((p, i) => p !== i + 1);
 
   // Canvas signature drawing handlers
   const startDraw = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -739,6 +1080,11 @@ export default function PdfStudio() {
       />
 
       <div className="pdfStudioBar">
+        {onBack && (
+          <button type="button" className="btn" onClick={onBack}>
+            <ChevronLeft size={15}/> PDF Studio
+          </button>
+        )}
         <button type="button" className="btn primary" disabled={!!busy} onClick={() => uploadInputRef.current?.click()}>
           <Upload size={15}/> Upload PDF
         </button>
@@ -746,6 +1092,12 @@ export default function PdfStudio() {
           <>
             <button type="button" className="btn" disabled={!!busy || doc.encrypted} onClick={() => void convertToWord()}>
               <FileText size={15}/> PDF → Word (.docx)
+            </button>
+            <button type="button" className="btn" disabled={!!busy || doc.encrypted} onClick={() => void convertToExcel()}>
+              <FileText size={15}/> PDF → Excel (.xlsx)
+            </button>
+            <button type="button" className="btn" disabled={!!busy || doc.encrypted} onClick={() => void convertToPptx()}>
+              <FileText size={15}/> PDF → PowerPoint (.pptx)
             </button>
             <button type="button" className="btn" disabled={!!busy || doc.encrypted} onClick={() => void makeSearchable()}>
               <ScanSearch size={15}/> Scanned → Searchable PDF
@@ -842,6 +1194,8 @@ export default function PdfStudio() {
             <div className="pdfToolTabs">
               <button type="button" className={'pdfToolTab' + (toolTab === 'search' ? ' active' : '')} onClick={() => setToolTab('search')}><Search size={13}/> Search &amp; Terminals</button>
               <button type="button" className={'pdfToolTab' + (toolTab === 'edit' ? ' active' : '')} onClick={() => setToolTab('edit')}><Wand2 size={13}/> Edit &amp; Comment</button>
+              <button type="button" className={'pdfToolTab' + (toolTab === 'organize' ? ' active' : '')} onClick={() => setToolTab('organize')}><Layers size={13}/> Organize Pages</button>
+              <button type="button" className={'pdfToolTab' + (toolTab === 'optimize' ? ' active' : '')} onClick={() => setToolTab('optimize')}><Minimize2 size={13}/> Optimize</button>
               <button type="button" className={'pdfToolTab' + (toolTab === 'sign' ? ' active' : '')} onClick={() => setToolTab('sign')}><PenTool size={13}/> Sign &amp; Track</button>
               <button type="button" className={'pdfToolTab' + (toolTab === 'security' ? ' active' : '')} onClick={() => setToolTab('security')}><Lock size={13}/> Security</button>
               <button type="button" className={'pdfToolTab' + (toolTab === 'ai' ? ' active' : '')} onClick={() => setToolTab('ai')}><Sparkles size={13}/> AI Tools</button>
@@ -970,6 +1324,194 @@ export default function PdfStudio() {
                     <button type="button" className="btn" disabled={!watermarkVal.trim() || !!busy} onClick={() => void applyEdit({op: 'watermark', text: watermarkVal}, 'Watermark applied.')}>Apply</button>
                   </div>
                 </label>
+              </div>
+            )}
+
+            {toolTab === 'organize' && (
+              <div className="pdfToolSection">
+                <div style={{display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6}}>
+                  <strong style={{fontSize: '0.85rem'}}>Pages ({doc.pageCount}) · {selectedPages.size} selected</strong>
+                  <div style={{display: 'flex', gap: 6}}>
+                    <button type="button" className="btn" onClick={() => setSelectedPages(new Set(pageOrder))}>Select all</button>
+                    <button type="button" className="btn" onClick={() => setSelectedPages(new Set())}>Clear</button>
+                  </div>
+                </div>
+                <small style={{color: '#64748b'}}>Drag a page to reorder. Check pages to remove, extract, or rotate just those.</small>
+                <div className="pdfThumbGrid">
+                  {pageOrder.map(pno => (
+                    <div
+                      key={pno}
+                      draggable
+                      onDragStart={() => setDragIndex(pageOrder.indexOf(pno))}
+                      onDragOver={e => e.preventDefault()}
+                      onDrop={() => {
+                        if (dragIndex === null) return;
+                        const from = dragIndex;
+                        const to = pageOrder.indexOf(pno);
+                        setDragIndex(null);
+                        if (from === to) return;
+                        setPageOrder(prev => {
+                          const next = [...prev];
+                          const [moved] = next.splice(from, 1);
+                          next.splice(to, 0, moved);
+                          return next;
+                        });
+                      }}
+                      className={'pdfThumbCard' + (selectedPages.has(pno) ? ' selected' : '')}
+                    >
+                      <input
+                        type="checkbox"
+                        className="pdfThumbCheck"
+                        aria-label={`Select page ${pno}`}
+                        checked={selectedPages.has(pno)}
+                        onChange={() => setSelectedPages(prev => {
+                          const next = new Set(prev);
+                          if (next.has(pno)) next.delete(pno); else next.add(pno);
+                          return next;
+                        })}
+                      />
+                      <img src={`/api/assist/pdf-studio/${encodeURIComponent(doc.docId)}/page/${pno}.png?zoom=0.5&v=${renderTick}`} alt={`Page ${pno} thumbnail`}/>
+                      <span className="pdfThumbLabel"><GripVertical size={11}/> Page {pno}</span>
+                    </div>
+                  ))}
+                </div>
+
+                <div style={{display: 'flex', gap: 8, flexWrap: 'wrap'}}>
+                  <button type="button" className="btn primary" disabled={!orderChanged || !!busy} onClick={applyReorder}>
+                    Apply new page order
+                  </button>
+                  <button type="button" className="btn" disabled={!selectedPages.size || !!busy} onClick={() => rotateSelectedPages(90)}>
+                    <RotateCw size={14}/> Rotate selected 90°
+                  </button>
+                  <button type="button" className="btn" disabled={!selectedPages.size || !!busy} onClick={extractSelectedPages}>
+                    <FileText size={14}/> Extract selected as new PDF
+                  </button>
+                  <button type="button" className="btn" disabled={!selectedPages.size || doc.pageCount - selectedPages.size < 1 || !!busy} onClick={removeSelectedPages}>
+                    <Trash2 size={14}/> Remove selected pages
+                  </button>
+                </div>
+
+                <hr style={{border: 0, borderTop: '1px solid #e2e8f0', width: '100%'}}/>
+                <strong style={{fontSize: '0.84rem', display: 'flex', alignItems: 'center', gap: 6}}><Hash size={13}/> Add Page Numbers</strong>
+                <div style={{display: 'flex', gap: 8, flexWrap: 'wrap'}}>
+                  <label style={{flex: 1}}>Position
+                    <select value={pageNumPosition} onChange={e => setPageNumPosition(e.target.value)}>
+                      <option value="bottom-center">Bottom center</option>
+                      <option value="bottom-left">Bottom left</option>
+                      <option value="bottom-right">Bottom right</option>
+                      <option value="top-center">Top center</option>
+                      <option value="top-left">Top left</option>
+                      <option value="top-right">Top right</option>
+                    </select>
+                  </label>
+                  <label style={{flex: 1}}>Start at<input type="number" min={1} value={pageNumStart} onChange={e => setPageNumStart(Number(e.target.value))}/></label>
+                </div>
+                <button type="button" className="btn" disabled={!!busy} onClick={applyPageNumbers}>Add page numbers</button>
+
+                <hr style={{border: 0, borderTop: '1px solid #e2e8f0', width: '100%'}}/>
+                <strong style={{fontSize: '0.84rem', display: 'flex', alignItems: 'center', gap: 6}}><Crop size={13}/> Crop Pages</strong>
+                <div style={{display: 'flex', gap: 8, flexWrap: 'wrap'}}>
+                  {(['top', 'bottom', 'left', 'right'] as const).map(side => (
+                    <label key={side} style={{flex: 1, minWidth: 70}}>{side[0].toUpperCase() + side.slice(1)} (pt)
+                      <input type="number" min={0} value={cropMargins[side]} onChange={e => setCropMargins(m => ({...m, [side]: Number(e.target.value)}))}/>
+                    </label>
+                  ))}
+                </div>
+                <label style={{display: 'flex', alignItems: 'center', gap: 6}}>
+                  <input type="checkbox" checked={cropScope === 'selected'} disabled={!selectedPages.size} onChange={e => setCropScope(e.target.checked ? 'selected' : 'all')}/>
+                  Apply only to {selectedPages.size || 0} selected page(s)
+                </label>
+                <button type="button" className="btn" disabled={!!busy} onClick={applyCrop}>Crop pages</button>
+
+                <hr style={{border: 0, borderTop: '1px solid #e2e8f0', width: '100%'}}/>
+                <strong style={{fontSize: '0.84rem', display: 'flex', alignItems: 'center', gap: 6}}><Scissors size={13}/> Split PDF (downloads a ZIP)</strong>
+                <label>Mode
+                  <select value={splitMode} onChange={e => setSplitMode(e.target.value as typeof splitMode)}>
+                    <option value="every_page">Every page into its own file</option>
+                    <option value="every_n">Every N pages per file</option>
+                    <option value="ranges">Custom page-range groups</option>
+                  </select>
+                </label>
+                {splitMode === 'every_n' && (
+                  <label>Pages per file<input type="number" min={1} max={doc.pageCount} value={splitN} onChange={e => setSplitN(Number(e.target.value))}/></label>
+                )}
+                {splitMode === 'ranges' && (
+                  <label>Groups (separate output files with ;)<input value={splitRanges} onChange={e => setSplitRanges(e.target.value)} placeholder="e.g. 1-3;4-5;6"/></label>
+                )}
+                <button type="button" className="btn" disabled={!!busy} onClick={runSplit}>
+                  <Scissors size={14}/> Split &amp; Download ZIP
+                </button>
+              </div>
+            )}
+
+            {toolTab === 'optimize' && (
+              <div className="pdfToolSection">
+                <strong style={{fontSize: '0.84rem', display: 'flex', alignItems: 'center', gap: 6}}><Minimize2 size={13}/> Compress PDF</strong>
+                <label>Compression level
+                  <select value={compressLevel} onChange={e => setCompressLevel(e.target.value as typeof compressLevel)}>
+                    <option value="low">Low (best quality)</option>
+                    <option value="medium">Medium (recommended)</option>
+                    <option value="high">High (smallest file)</option>
+                  </select>
+                </label>
+                <button type="button" className="btn primary" disabled={!!busy} onClick={() => void runCompress()}>
+                  <Minimize2 size={14}/> Compress PDF
+                </button>
+                {compressResult && (
+                  <div style={{padding: 10, borderRadius: 8, background: '#f8fafc', border: '1px solid #e2e8f0', fontSize: '0.8rem'}}>
+                    <div>{formatBytes(compressResult.originalSizeBytes)} → {formatBytes(compressResult.compressedSizeBytes)}</div>
+                    <strong style={{color: '#0d9488'}}>{compressResult.savedPercent}% saved</strong> · {compressResult.imagesCompressed} image(s) recompressed
+                  </div>
+                )}
+
+                <hr style={{border: 0, borderTop: '1px solid #e2e8f0', width: '100%'}}/>
+                <strong style={{fontSize: '0.84rem', display: 'flex', alignItems: 'center', gap: 6}}><Wrench size={13}/> Repair PDF</strong>
+                <small style={{color: '#64748b'}}>Detect and recover a damaged or corrupted PDF structure.</small>
+                <button type="button" className="btn" disabled={!!busy} onClick={() => void runRepair()}>
+                  <Wrench size={14}/> Repair PDF
+                </button>
+                {repairResult && (
+                  <div style={{padding: 10, borderRadius: 8, background: '#f8fafc', border: '1px solid #e2e8f0', fontSize: '0.8rem'}}>
+                    {repairResult.issuesFixed.length === 0 ? 'No issues found — structure already valid.' : (
+                      <ul style={{margin: 0, paddingLeft: 18}}>
+                        {repairResult.issuesFixed.map((issue, i) => <li key={i}>{issue}</li>)}
+                      </ul>
+                    )}
+                  </div>
+                )}
+
+                <hr style={{border: 0, borderTop: '1px solid #e2e8f0', width: '100%'}}/>
+                <strong style={{fontSize: '0.84rem', display: 'flex', alignItems: 'center', gap: 6}}><Layers2 size={13}/> Flatten PDF</strong>
+                <small style={{color: '#64748b'}}>Bakes annotations and form fields into the page so they can no longer be edited, keeping the same appearance.</small>
+                <button type="button" className="btn" disabled={!!busy} onClick={() => void runFlatten()}>
+                  <Layers2 size={14}/> Flatten PDF
+                </button>
+
+                <hr style={{border: 0, borderTop: '1px solid #e2e8f0', width: '100%'}}/>
+                <strong style={{fontSize: '0.84rem', display: 'flex', alignItems: 'center', gap: 6}}><Archive size={13}/> Convert to PDF/A</strong>
+                <small style={{color: '#64748b'}}>Archival format for long-term storage. Requires the optional Intelligence Worker (OCRmyPDF).</small>
+                <button type="button" className="btn" disabled={!!busy} onClick={() => void runPdfA()}>
+                  <Archive size={14}/> Convert to PDF/A
+                </button>
+                {pdfaValid !== null && (
+                  <small style={{color: pdfaValid ? '#0d9488' : '#b45309'}}>
+                    {pdfaValid ? 'Converted and validated as PDF/A.' : 'Converted, but conformance could not be verified.'}
+                  </small>
+                )}
+
+                <hr style={{border: 0, borderTop: '1px solid #e2e8f0', width: '100%'}}/>
+                <strong style={{fontSize: '0.84rem', display: 'flex', alignItems: 'center', gap: 6}}><Tag size={13}/> Document Metadata</strong>
+                {(['title', 'author', 'subject', 'keywords', 'creator', 'producer'] as const).map(field => (
+                  <label key={field}>{field[0].toUpperCase() + field.slice(1)}
+                    <input value={metaFields[field]} onChange={e => setMetaFields(m => ({...m, [field]: e.target.value}))}/>
+                  </label>
+                ))}
+                <div style={{display: 'flex', gap: 8, flexWrap: 'wrap'}}>
+                  <button type="button" className="btn primary" disabled={!!busy} onClick={() => void saveMetadata()}>Save Metadata</button>
+                  <button type="button" className="btn" disabled={!!busy} onClick={() => void removeAllMetadata()}>
+                    <Trash2 size={14}/> Remove All Metadata
+                  </button>
+                </div>
               </div>
             )}
 

@@ -89,3 +89,10 @@ def test_pdf_studio_full_workflow(tmp_path, monkeypatch):
     with Image.open(BytesIO(out_png)) as res_im:
         assert res_im.mode == 'RGBA'
         assert res_im.getpixel((5, 5))[3] == 0
+
+    # 8. Recent processing history (PDF Studio dashboard) — ai_create_pdf above made a 2nd document
+    recent = core.list_recent_documents(user)
+    assert len(recent) == 2
+    entry = next(r for r in recent if r['docId'] == doc_id)
+    assert entry['filename'] == 'eplan_test.pdf'
+    assert entry['lastAction'] == 'ai_insights'

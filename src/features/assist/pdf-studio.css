@@ -316,6 +316,57 @@
   border-left: 3px solid #0d9488;
 }
 
+.pdfThumbGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 10px;
+  max-height: 320px;
+  overflow-y: auto;
+  padding: 4px;
+}
+
+.pdfThumbCard {
+  position: relative;
+  display: grid;
+  gap: 4px;
+  justify-items: center;
+  padding: 6px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #f8fafc;
+  cursor: grab;
+}
+
+.pdfThumbCard:hover {
+  border-color: #0d9488;
+}
+
+.pdfThumbCard.selected {
+  border-color: #0d9488;
+  background: #f0fdfa;
+}
+
+.pdfThumbCard img {
+  width: 100%;
+  border-radius: 4px;
+  border: 1px solid #e2e8f0;
+  pointer-events: none;
+}
+
+.pdfThumbCheck {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+}
+
+.pdfThumbLabel {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 0.72rem;
+  color: #64748b;
+}
+
 @media (max-width: 980px) {
   .pdfStudioWorkspace {
     grid-template-columns: minmax(0, 1fr);

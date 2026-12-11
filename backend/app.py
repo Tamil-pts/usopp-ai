@@ -20,6 +20,7 @@ from backend.api import assist_training, assist_flow, project_intelligence, circ
 from backend.api import plc_pdf_comparison
 from backend.api import presentation_studio
 from backend.api import pdf_studio
+from backend.api import pdf_studio_tasks
 from backend.api import spreadsheet_analysis
 from backend.api import live_data, data_simulator, dashboard_layouts
 from backend.api import spinconnect_write
@@ -175,6 +176,8 @@ from backend.api import chopper_conversations
 app.include_router(chopper_conversations.router)
 from backend.api import chopper_agent
 app.include_router(chopper_agent.router)
+from backend.api import chopper_pipeline
+app.include_router(chopper_pipeline.router)
 
 # Reports and workbook sessions remain available until explicitly cleared.
 
@@ -192,6 +195,7 @@ app.include_router(nami_edit.router)
 app.include_router(document_comparison.router)
 app.include_router(presentation_studio.router)
 app.include_router(pdf_studio.router)
+app.include_router(pdf_studio_tasks.router)
 app.include_router(workhub.router)
 app.include_router(workhub_intelligence.router)
 app.include_router(workhub_office.router)

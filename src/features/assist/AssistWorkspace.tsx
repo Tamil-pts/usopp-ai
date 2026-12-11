@@ -4,7 +4,7 @@ import type {AssistTab} from '../../shared/WorkspaceNavigation';
 import {navigateRoute} from '../../shared/navigation';
 const PresentationStudio=lazy(()=>import('./PresentationStudio'));
 const DocumentCompare=lazy(()=>import('./DocumentCompare'));
-const PdfStudio=lazy(()=>import('./PdfStudio'));
+const PdfStudioDashboard=lazy(()=>import('./PdfStudioDashboard'));
 const EngineeringTools=lazy(()=>import('./EngineeringTools'));
 import {LearningCenter} from './LearningCenter';
 import {RuleLogicEvidence} from '../rules/RuleLogicEvidence';
@@ -45,7 +45,7 @@ export function AssistWorkspace({result,comparisonResult,projectPath,projectFile
   {documentsOpened&&<section hidden={tab!=='documents'} className="card assistantDocumentCompare"><Suspense fallback={<p role="status">Opening document comparison...</p>}><DocumentCompare onOpenPLCPDF={()=>{window.dispatchEvent(new Event('usopp-open-plc-pdf'));onOpenFeature?.('compare');}}/></Suspense></section>}
 
   {studioOpened&&<section hidden={tab!=='presentations'}><Suspense fallback={<p role="status">Opening Presentation Studio...</p>}><PresentationStudio/></Suspense></section>}
-  {pdfOpened&&<section hidden={tab!=='pdf'}><Suspense fallback={<p role="status">Opening PDF Studio...</p>}><PdfStudio/></Suspense></section>}
+  {pdfOpened&&<section hidden={tab!=='pdf'}><Suspense fallback={<p role="status">Opening PDF Studio...</p>}><PdfStudioDashboard onCompareTwoPdfs={()=>{setDocumentsOpened(true);setTab('documents');}}/></Suspense></section>}
   {toolsOpened&&<section hidden={tab!=='tools'}><Suspense fallback={<p role="status">Opening Engineering tools...</p>}><EngineeringTools/></Suspense></section>}
  </div>;
 }

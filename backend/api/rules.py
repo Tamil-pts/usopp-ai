@@ -275,7 +275,7 @@ def local_rules_validate(payload:dict):
     try:
         root=_local_path(payload.get('project_path',''),True,True); project_name=str(payload.get('project_name') or root.name); rules=payload.get('rules') or {}
         from backend.core.run_history import begin_run
-        identity={'sessionId':sid,'projectName':project_name,'machineDepartment':rules.get('machineDepartment','All')}
+        identity={'sessionId':sid,'projectName':project_name,'machineDepartment':rules.get('machineDepartment','All'),'pipelineRunId':rules.get('pipelineRunId'),'pipelineName':rules.get('pipelineName')}
         begin_run('rules',identity,locate_root(root))
         write_json(work/'inputs.json',{'project':str(locate_root(root))})
         rules_path=work/'rules.json'; out=work/'rule_results.json'; rules_path.write_text(json.dumps(rules,ensure_ascii=False,indent=2),encoding='utf-8')
@@ -499,7 +499,7 @@ async def validate_rules(project_files:Optional[List[UploadFile]]=File(None), ru
         write_json(work/'inputs.json',{'project':str(root)})
         cfg=json.loads(rules_json); rules_path.write_text(json.dumps(cfg,ensure_ascii=False,indent=2),encoding='utf-8')
         from backend.core.run_history import begin_run
-        identity={'sessionId':sid,'projectName':project_name or root.name,'machineDepartment':cfg.get('machineDepartment','All')}
+        identity={'sessionId':sid,'projectName':project_name or root.name,'machineDepartment':cfg.get('machineDepartment','All'),'pipelineRunId':cfg.get('pipelineRunId'),'pipelineName':cfg.get('pipelineName')}
         begin_run('rules',identity,root)
         data=await run_in_threadpool(_run_rule_engine,[str(RULE_ENGINE),'--project',str(root),'--rules',str(rules_path),'--output-json',str(out),'--output-dir',str(work)],identity)
         return JSONResponse(data)

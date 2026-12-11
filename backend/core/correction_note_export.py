@@ -822,37 +822,6 @@ def export_correction_note_docx(result: dict, path: Path, logo: Path | None, met
     doc.save(str(path))
 
 
-def _line_diff_entries(base_text: str, new_text: str) -> tuple[list[dict], list[dict], dict[str, int]]:
-    from difflib import SequenceMatcher
-    b_lines = base_text.splitlines()
-    a_lines = new_text.splitlines()
-    sm = SequenceMatcher(None, b_lines, a_lines)
-    before_entries: list[dict] = []
-    after_entries: list[dict] = []
-    counts = {'added': 0, 'removed': 0, 'modified': 0}
-    for tag, i1, i2, j1, j2 in sm.get_opcodes():
-        if tag == 'equal':
-            for k in range(i1, i2):
-                before_entries.append({'text': f'L{k+1} {b_lines[k]}', 'state': 'unchanged'})
-            for k in range(j1, j2):
-                after_entries.append({'text': f'L{k+1} {a_lines[k]}', 'state': 'unchanged'})
-        elif tag == 'replace':
-            for k in range(i1, i2):
-                counts['modified'] += 1
-                before_entries.append({'text': f'L{k+1} {b_lines[k]}', 'state': 'modified'})
-            for k in range(j1, j2):
-                after_entries.append({'text': f'L{k+1} {a_lines[k]}', 'state': 'modified'})
-        elif tag == 'delete':
-            for k in range(i1, i2):
-                counts['removed'] += 1
-                before_entries.append({'text': f'L{k+1} {b_lines[k]}', 'state': 'removed'})
-        elif tag == 'insert':
-            for k in range(j1, j2):
-                counts['added'] += 1
-                after_entries.append({'text': f'L{k+1} {a_lines[k]}', 'state': 'added'})
-    return before_entries[:60], after_entries[:60], counts
-
-
 def export_pdf_project_correction_note(user: dict, key: str, fmt: str, meta: dict | None, path: Path, logo: Path | None):
     """Export Software Correction Note (PDF or DOCX) from a PLC PDF Block/Network comparison."""
     from backend.core import document_comparison as core
@@ -897,7 +866,8 @@ def export_pdf_project_correction_note(user: dict, key: str, fmt: str, meta: dic
 
         if fmt == 'docx':
             from docx import Document
-            from docx.shared import Inches, Pt, RGBColor
+            from docx.shared import Emu, Inches, Pt, RGBColor
+            from PIL import Image as PillowImage
             doc = Document()
             sec = doc.sections[0]
             sec.top_margin = Inches(0.65)
@@ -932,6 +902,8 @@ def export_pdf_project_correction_note(user: dict, key: str, fmt: str, meta: dic
             doc.add_page_break()
             doc.add_paragraph('PLC Program').runs[0].bold = True
             doc.add_paragraph('Highlight Legend: Modified = Amber | Added = Green | Removed = Red')
+            avail_w = sec.page_width - sec.left_margin - sec.right_margin
+            max_img_h = Inches(3.0)
             for b_idx, (blk, blk_rows) in enumerate(blocks_map.items(), start=1):
                 doc.add_paragraph(f'{b_idx}. Subroutine / Block: {blk} ({len(blk_rows)} changed network(s))').runs[0].bold = True
                 for r in blk_rows[:25]:
@@ -940,21 +912,12 @@ def export_pdf_project_correction_note(user: dict, key: str, fmt: str, meta: dic
                     for side, cap in [('base', 'Fig.1 Screenshot for Before modification Network / Code'), ('compared', 'Fig.2 Screenshot for After modification Network / Code')]:
                         png_bytes = renderer.png(r, side, highlight=True)
                         if png_bytes:
+                            with PillowImage.open(BytesIO(png_bytes)) as im:
+                                iw, ih = im.size
+                            factor = min(avail_w / max(iw, 1), max_img_h / max(ih, 1))
                             p_img = doc.add_paragraph()
-                            p_img.add_run().add_picture(BytesIO(png_bytes), width=Inches(5.8))
+                            p_img.add_run().add_picture(BytesIO(png_bytes), width=Emu(int(iw * factor)), height=Emu(int(ih * factor)))
                             doc.add_paragraph(cap).runs[0].italic = True
-                    b_entries, a_entries, _ = _line_diff_entries(str(r.get('base') or ''), str(r.get('compared') or ''))
-                    for entries in (b_entries, a_entries):
-                        if not entries:
-                            continue
-                        ct = doc.add_table(rows=len(entries), cols=1); ct.style = 'Table Grid'
-                        for i_r, item in enumerate(entries):
-                            cell = ct.cell(i_r, 0)
-                            run = cell.paragraphs[0].add_run(item['text'])
-                            run.font.name = 'Courier New'; run.font.size = Pt(8)
-                            cmap = {'modified': 'FEF3C7', 'added': 'DCFCE7', 'removed': 'FEE2E2'}
-                            if item['state'] in cmap:
-                                _shade_docx_cell(cell, cmap[item['state']])
             doc.save(str(path))
             return
 
@@ -1001,7 +964,6 @@ def export_pdf_project_correction_note(user: dict, key: str, fmt: str, meta: dic
         body_bold = ParagraphStyle('p_bold', parent=body, fontName='Helvetica-Bold')
         small_style = ParagraphStyle('p_small', parent=body, fontSize=8, leading=10.5)
         fig_cap = ParagraphStyle('p_fig', parent=body, fontName='Helvetica-Oblique', fontSize=8.5, leading=11, alignment=1, spaceBefore=3, spaceAfter=6)
-        code_style = ParagraphStyle('p_code', parent=styles['BodyText'], fontName='Courier', fontSize=6.8, leading=8.8, wordWrap='CJK')
         safe = lambda v: escape(_display(v, '-')).replace('\n', '<br/>')
 
         doc = SimpleDocTemplate(str(path), pagesize=page_size, leftMargin=16*mm, rightMargin=16*mm, topMargin=33*mm, bottomMargin=18*mm)
@@ -1049,16 +1011,6 @@ def export_pdf_project_correction_note(user: dict, key: str, fmt: str, meta: dic
                         factor = min((doc.width - 8*mm) / max(w, 1), 75*mm / max(h, 1))
                         story.append(Table([[ReportImage(BytesIO(png_bytes), width=w*factor, height=h*factor)]], colWidths=[doc.width], style=TableStyle([('BOX', (0, 0), (-1, -1), 0.75, colors.HexColor(red_hex if is_after else border_hex)), ('PADDING', (0, 0), (-1, -1), 3)])))
                         story.append(Paragraph(cap, fig_cap))
-                b_entries, a_entries, _ = _line_diff_entries(str(r.get('base') or ''), str(r.get('compared') or ''))
-                for entries, is_after in [(b_entries, False), (a_entries, True)]:
-                    if not entries:
-                        continue
-                    trows = []; scmds = [('BOX', (0, 0), (-1, -1), 0.75, colors.HexColor(red_hex if is_after else border_hex)), ('PADDING', (0, 0), (-1, -1), 2)]
-                    for ri, item in enumerate(entries):
-                        trows.append([Paragraph(escape(item['text']).replace(' ', '&#160;'), code_style)])
-                        bg = {'modified': _AMBER_BG, 'added': _GREEN_BG, 'removed': _RED_BG}.get(item['state'], _CTX_BG)
-                        scmds.append(('BACKGROUND', (0, ri), (0, ri), colors.HexColor(bg)))
-                    story.extend([Table(trows, colWidths=[doc.width], splitByRow=1, style=TableStyle(scmds)), Spacer(1, 4)])
         doc.build(story, canvasmaker=PdfCorrCanvas)
     finally:
         renderer.close()

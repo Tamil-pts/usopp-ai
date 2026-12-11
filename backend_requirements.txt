@@ -30,5 +30,8 @@ playwright>=1.56,<2
 
 python-pptx>=1.0.2,<2
 
+# PDF Studio: repair/validate malformed PDFs (QPDF-backed), independent of the optional Intelligence Worker.
+pikepdf>=9,<10
+
 # Embedded deterministic worksheet analytics; no external database service.
 duckdb==2.0.0

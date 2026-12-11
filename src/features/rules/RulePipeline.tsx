@@ -21,8 +21,9 @@ export function RulePipeline({projectName,projectPath,projectReady,machineDepart
  useEffect(()=>{if(projectBrowser)setProjectDepartment(machineDepartment)},[projectBrowser]);
  const [runError,setRunError]=useState(''),[startedAt,setStartedAt]=useState(0),[elapsed,setElapsed]=useState(0);
  useEffect(()=>{if(busy!=='rules'||!startedAt)return;const timer=setInterval(()=>setElapsed(Math.floor((Date.now()-startedAt)/1000)),1000);return()=>clearInterval(timer)},[busy,startedAt]);
- const scope=(rule:any)=>department==='All'||(rule.machineScope||['All']).some((x:string)=>x.toLowerCase()==='all'||x.toLowerCase()===department.toLowerCase());
- const inScope=rules.filter(scope), enabled=inScope.filter(r=>r.enabled!==false);
+ const scopeFor=(dept:string)=>(rule:any)=>dept==='All'||(rule.machineScope||['All']).some((x:string)=>x.toLowerCase()==='all'||x.toLowerCase()===dept.toLowerCase());
+ const inScopeFor=(dept:string)=>rules.filter(scopeFor(dept));
+ const inScope=inScopeFor(department), enabled=inScope.filter(r=>r.enabled!==false);
  const loadPipeline=(p:any)=>{setPipelineId(p.id||'');setName(p.name||'My pipeline');setStages((p.stages||[]).filter((s:any)=>s.featureId));setFlow(p.flow||legacyFlow((p.stages||[]).filter((s:any)=>s.featureId),p.executionMode));setSelected('');setRunId('');setRunError('');setMessage('')};
  useEffect(()=>{setRunId('');setRunError('')},[department,projectName,projectPath,projectReady]);
  const refresh=async(initial=false)=>{try{const data=await apiJson('/api/rules/features');setFeatures(data.features||[]);setSaved(data.pipelines||[]);if(initial&&data.pipeline?.stages?.some((s:any)=>s.featureId))loadPipeline(data.pipeline);setLoaded(true)}catch(e:any){setMessage(e.message)}};
@@ -36,22 +37,30 @@ export function RulePipeline({projectName,projectPath,projectReady,machineDepart
  const add=(feature:any)=>{const sid=createStage(feature);setFlow(current=>{const next=[...current];next.splice(next.at(-1)?.kind==='end'?next.length-1:next.length,0,{id:sid,kind:'feature'});return next})};
  const usedStages=stages.filter(s=>flowStageIds(flow).includes(s.id));
 
- const stageRules=(stage:Stage)=>enabled.filter(r=>stage.ruleIds.includes(r.id)&&(features.find(f=>f.id===stage.featureId)?.ruleIds||[]).includes(r.id));
+ const stageRulesFor=(enabledForDept:any[])=>(stage:Stage)=>enabledForDept.filter(r=>stage.ruleIds.includes(r.id)&&(features.find(f=>f.id===stage.featureId)?.ruleIds||[]).includes(r.id));
  const run=async(savedPipeline?:any)=>{
   if(runningRef.current||busy==='rules'||saving||!loaded)return;
   // Use the clicked card's snapshot directly; React state updates are asynchronous.
   const runFlow:FlowNode[]=savedPipeline?(savedPipeline.flow||legacyFlow(savedPipeline.stages||[],savedPipeline.executionMode)):flow;
   const runStages:Stage[]=(savedPipeline?savedPipeline.stages||[]:stages).filter((stage:Stage)=>flowStageIds(runFlow).includes(stage.id));
   const runName=savedPipeline?.name||name;
+  // A saved pipeline validates against the department it was saved with, not
+  // whatever department happens to be selected on screen right now.
+  const runDepartment=savedPipeline?.machineDepartment||department;
+  const runInScope=savedPipeline?inScopeFor(runDepartment):inScope;
+  const runEnabled=savedPipeline?runInScope.filter(r=>r.enabled!==false):enabled;
+  const runStageRules=stageRulesFor(runEnabled);
   if(savedPipeline)loadPipeline(savedPipeline);
   if(!projectReady){setMessage('Select the project folder, then run this pipeline.');setProjectBrowser(true);return}
-  const draftSelections=runStages.flatMap(stage=>inScope.filter(rule=>stage.ruleIds.includes(rule.id)&&rule.enabled===false));
+  const draftSelections=runStages.flatMap(stage=>runInScope.filter(rule=>stage.ruleIds.includes(rule.id)&&rule.enabled===false));
   if(draftSelections.length){setMessage(`Configure and enable these selected drafts before running: ${[...new Set(draftSelections.map(rule=>rule.id))].join(', ')}. Use Configure / test in KnowHub ? Rule Library.`);return}
-  const selectedRules=[...new Map(runStages.flatMap(s=>stageRules(s)).map(r=>[r.id,r])).values()];
-  if(!selectedRules.length){setMessage(`${runName}: no ready checks are selected for ${department}. Configure and enable its draft rules in KnowHub ? Rule Library, then select them for this saved pipeline.`);return}
-  if(runStages.some(s=>!stageRules(s).length)){setMessage(`${runName}: each feature needs at least one ready rule for ${department}. Configure its rules or remove the empty feature.`);return}
+  const selectedRules=[...new Map(runStages.flatMap(s=>runStageRules(s)).map(r=>[r.id,r])).values()];
+  if(!selectedRules.length){setMessage(`${runName}: no ready checks are selected for ${runDepartment}. Configure and enable its draft rules in KnowHub ? Rule Library, then select them for this saved pipeline.`);return}
+  if(runStages.some(s=>!runStageRules(s).length)){setMessage(`${runName}: each feature needs at least one ready rule for ${runDepartment}. Configure its rules or remove the empty feature.`);return}
+  // Not synced into the on-screen department selector: that triggers the
+  // dependant effect below, which clears runId and would hide this run's own results.
   const key=id(),start=Date.now();runningRef.current=true;setRunningSavedId(savedPipeline?.id||'');setRunId(key);setRunError('');setStartedAt(start);setElapsed(0);setMessage('');
-  try{const data=await runRules({version:'4.59',rules:selectedRules,pipelineMode:'graph',pipelineFlow:runFlow,pipelineStages:runStages.map(s=>({...s,branch:s.branch||1,ruleIds:stageRules(s).map(r=>r.id)})),pipelineRunId:key,pipelineName:runName,machineDepartment:department});if(data?.error)setRunError(data.error)}
+  try{const data=await runRules({version:'4.59',rules:selectedRules,pipelineMode:'graph',pipelineFlow:runFlow,pipelineStages:runStages.map(s=>({...s,branch:s.branch||1,ruleIds:runStageRules(s).map(r=>r.id)})),pipelineRunId:key,pipelineName:runName,machineDepartment:runDepartment});if(data?.error)setRunError(data.error)}
   catch(e:any){setRunError(e.message)}finally{runningRef.current=false;setRunningSavedId('');setElapsed(Math.floor((Date.now()-start)/1000))}
  };
 

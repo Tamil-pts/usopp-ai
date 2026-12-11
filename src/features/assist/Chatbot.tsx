@@ -8,6 +8,7 @@ import {useProjectIntelligence,ContextUsage} from './ProjectIntelligence';
 import {readChatAttachment,copyChatText,type ChatAttachment} from './chatFiles';
 import {FEATURES} from '../../shared/features';
 import {stageBrowserProject} from '../validation/api';
+import {trackPipelineCompletion} from './pipelineNotifications';
 import './chopper-chat-panel.css';
 
 type Choice={label:string;action:string};
@@ -54,6 +55,7 @@ export function Chatbot({projectPath,projectName,onOpenFeature}:{comparisonResul
    reply(`${name}: ${item.notice}. This project is now selected for your questions.`,[
     {label:'Explain machine functions',action:'suggest:Explain the machine functions and operating sequence of this project, with source evidence.'},
     {label:'Run ByteMap validation',action:'suggest:Run ByteMap validation on this project and summarize the results.'},
+    {label:'Run full task pipeline',action:'suggest:Run the full task pipeline on this project: check byte packet, generate metadata, correction notes, validation report and project closure.'},
    ]);
   }catch(e){setError(e instanceof Error?e.message:'Project upload failed.');}
   finally{lock.current=false;setBusy(false);setProgress('');}
@@ -84,13 +86,14 @@ export function Chatbot({projectPath,projectName,onOpenFeature}:{comparisonResul
    const data=status.result;
    const actionCard=data?.type?.startsWith('action-')?data:undefined;
    if(data?._actionState)setActionState(data._actionState);
-   else if(data?.type==='action-summary'||data?.type==='action-cancelled'||data?.type==='action-error'){
+   else if(data?.type==='action-summary'||data?.type==='action-cancelled'||data?.type==='action-error'||data?.type==='action-pipeline-progress'){
     setActionState(null);
     if(data?.type==='action-summary'){
      if(data.actionId==='bytecheck')window.dispatchEvent(new CustomEvent('usopp-adopt-validation',{detail:data}));
      else if(data.actionId==='matchview')window.dispatchEvent(new CustomEvent('usopp-adopt-compare',{detail:data}));
     }
    }
+   if(data?.type==='action-pipeline-progress'&&data.pipelineId)trackPipelineCompletion(data.pipelineId,data.projectName);
    setMessages(current=>[...current,{role:'assistant',text:data.answer||'No answer returned.',source:data.source,actionCard,evidence:[...(data.evidence||[]),...(data.helpEvidence||[])],contextUsage:data.contextUsage,retrieval:data.retrieval}]);
   } catch(reason) {
    if(!abort.signal.aborted)setError(reason instanceof Error?reason.message:'Chopper is unavailable.');

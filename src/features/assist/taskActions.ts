@@ -5,6 +5,7 @@ export const assistantTasks=[
  {id:'frd',name:'Create FRD',description:'Open a numbered requirements document draft.',module:'workhub',kind:'frd',category:'Create'},
  {id:'mom',name:'Create meeting minutes',description:'Prepare MOM, decisions and action owners.',module:'workhub',kind:'mom',category:'Create'},
  {id:'test',name:'Create validation report',description:'Prepare test cases and record actual evidence.',module:'workhub',kind:'test',category:'Create'},
+ {id:'pipeline',name:'Run task pipeline',description:'Check byte packet, generate metadata, correction notes, validation report and project closure, end to end.',module:'bytemap',category:'Validate'},
  {id:'fat',name:'Create FAT document',description:'Open the factory acceptance test template.',module:'workhub',kind:'fat',category:'Create'},
  {id:'closure',name:'Create closure report',description:'Prepare handover and project closure evidence.',module:'workhub',kind:'closure',category:'Create'},
  {id:'flowchart',name:'Create flowchart / infographic',description:'Open a drawing with Text to Visual and editing tools.',module:'workhub',kind:'flowchart',category:'Create'},
